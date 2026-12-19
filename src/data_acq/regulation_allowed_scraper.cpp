@@ -1,4 +1,8 @@
 #include <string>
+#include <cpr/cpr.h>
+#include <nlohmann/json.hpp>
+
+using json = nlohmann::json;
 
 // Target folder data
 int main(){

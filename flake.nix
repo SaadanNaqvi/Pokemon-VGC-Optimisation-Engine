@@ -31,6 +31,8 @@
               llvmPackages.clang-tools
               llvmPackages.lldb
               git
+              cpr
+              nlohmann_json
             ];
 
             buildInputs = with pkgs; [
