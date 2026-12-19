@@ -71,3 +71,6 @@ Testing/
 .direnv/
 result
 result-*
+
+# data
+data/

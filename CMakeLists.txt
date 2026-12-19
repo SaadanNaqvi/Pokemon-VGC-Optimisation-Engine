@@ -14,11 +14,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Generate compilation database for clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+
+# External Packages
+find_package(cpr REQUIRED)
+
+
 # Executable
 add_executable(vgc_engine
     src/main.cpp
 )
 
+target_link_libraries(vgc_engine PRIVATE cpr::cpr)
 target_include_directories(vgc_engine PRIVATE include)
 
 # Compiler warnings
