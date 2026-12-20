@@ -71,6 +71,7 @@ Testing/
 .direnv/
 result
 result-*
+.envrc
 
 # data
 data/
