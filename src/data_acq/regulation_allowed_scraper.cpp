@@ -1,18 +1,57 @@
-#include <string>
 #include <iostream>
 #include <cpr/cpr.h>
 #include <nlohmann/json.hpp>
+#include <unordered_set>
+#include <vector>
+
+#include "common/pokemon_entery.hpp"
 
 using json = nlohmann::json;
 
 void parse_data(const std::string& raw_json){
+    json data = json::parse(raw_json, nullptr, false);
+    if (data.is_discarded() || !data.contains("parse") || !data["parse"].contains("wikitext")){
+        std::cerr << "Unexpected JSON structure.\n";
+        return;
+    }
 
+    std::string wikitext = data["parse"]["wikitext"]["*"].get<std::string>();
+    std::vector<PokemonEntry> roster;
+
+    size_t pos = 0;
+
+    while ((pos = wikitext.find("{{ChampsCard|", pos)) != std::string::npos) {
+        size_t line_end = wikitext.find('\n', pos);
+        std::string card = wikitext.substr(pos, line_end - pos);
+
+        size_t p1 = card.find('|') + 1;
+        size_t p2 = card.find('|', p1);
+        std::string dex = card.substr(p1, p2 - p1);
+        size_t p3 = card.find_first_of("|}", p2 + 1);
+        std::string species = card.substr(p2 + 1, p3 - (p2 + 1));
+        std::string form;
+        size_t ig_pos = card.find("ig=");
+        if(ig_pos != std::string::npos){
+            size_t ig_start = ig_pos + 3;
+            size_t ig_end = card.find_first_of("|}", ig_start);
+            form = card.substr(ig_start, ig_end - ig_start);
+        }
+
+        roster.push_back({dex, species, form});
+        pos = line_end;
+    }
+
+    std::cout << "Total legal entries (including forms & Megas): " << roster.size() << "\n\n";
+    for(const auto& entry : roster){
+        if (entry.form.empty()) std::cout << "[" << entry.dex_num << "] " << entry.species << "\n";   
+        else std::cout << "[" << entry.dex_num << "] " << entry.form << " (Base: " << entry.species << ")\n";
+    }
 }
 
 // Target folder data
 int main(){    
     const cpr::Response r= cpr::Get(
-        cpr::Url{"https://bulbagarden.net"},
+        cpr::Url{"https://bulbapedia.bulbagarden.net/w/api.php"},
         cpr::Parameters{
             {"action", "parse"},
             {"page", "Regulation_Set_M-D"},
