@@ -3,10 +3,28 @@
 #include <nlohmann/json.hpp>
 #include <unordered_set>
 #include <vector>
+#include <fstream>
 
 #include "common/pokemon_entery.hpp"
 
 using json = nlohmann::json;
+
+void save_to_json(const std::vector<PokemonEntry>& roster, const std::string filepath){
+    json out = json::array();
+
+    for (const auto& entry : roster){
+        out.push_back({
+            {"dex_num", entry.dex_num},
+            {"species", entry.species},
+            {"form", entry.form},
+            {"full_name", entry.species + entry.form},
+            {"is_mega", entry.form.rfind("-Mega", 0) == 0}
+        });
+    }
+
+    std::ofstream file(filepath);
+    file << out.dump(2) << "\n";
+}
 
 void parse_data(const std::string& raw_json){
     json data = json::parse(raw_json, nullptr, false);
@@ -46,6 +64,8 @@ void parse_data(const std::string& raw_json){
         if (entry.form.empty()) std::cout << "[" << entry.dex_num << "] " << entry.species << "\n";   
         else std::cout << "[" << entry.dex_num << "] " << entry.form << " (Base: " << entry.species << ")\n";
     }
+
+    save_to_json(roster, "data/regulation_mons.json");
 }
 
 // Target folder data
