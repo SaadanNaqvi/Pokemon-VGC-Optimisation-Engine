@@ -6,12 +6,91 @@
 #include <unordered_set>
 #include <vector>
 #include <fstream>
-#include <string>
 
 using json = nlohmann::json;
 
+struct ReplayEntry{
+    std::string id;
+    std::string format;
+    std::vector<std::string> players;
+    int rating;
+    long long upload_time;
+};
+
+int get_rating(const json& replay) {
+    if(!replay.contains("rating") || replay["rating"].is_null()) return 0;
+
+    return replay["rating"].get<int>();
+}
+
+long long get_upload_time(const json& replay) {
+    if(!replay.contains("uploadtime") || replay["uploadtime"].is_null()) return 0;
+
+    return replay["uploadtime"].get<long long>();
+}
+
+void save_to_json(const std::vector<ReplayEntry>& replays, const std::string& filepath) {
+    json out = json::array();
+
+    for (const auto& entry : replays){
+        out.push_back({
+            {"id", entry.id},
+            {"format", entry.format},
+            {"players", entry.players},
+            {"rating", entry.rating},
+            {"upload_time", entry.upload_time}
+        });
+    }
+
+    std::ofstream file(filepath);
+
+    if (!file){
+        std::cerr << "Could not open " << filepath << std::endl;
+        return;
+    }
+
+    file << out.dump(2) << std::endl;
+}
+
 void parse_data(const std::string& raw_json){
-    std::cout << raw_json << std::endl;
+    json data = json::parse(raw_json, nullptr, false);
+
+    if (data.is_discarded() || !data.is_array()){
+        std::cerr << "Unexpected JSON structure.\n";
+        return;
+    }
+
+    std::vector<ReplayEntry> replays;
+    std::unordered_set<std::string> seen;
+
+    for(const auto& replay: data){
+        if(!replay.contains("id") || !replay["id"].is_string()) continue;
+        std::string id = replay["id"].get<std::string>();
+
+        if (!seen.insert(id).second) continue;
+
+        ReplayEntry entry;
+
+        entry.id = id;
+        entry.format = replay.value("format", "");
+        entry.players = replay.value("players", std::vector<std::string>{});
+        entry.rating = get_rating(replay);
+        entry.upload_time = get_upload_time(replay);
+
+        replays.push_back(entry);
+    }
+
+    std::cout << "Total replays found: " << replays.size() << "\n\n";
+
+    for (const auto& entry : replays){
+        std::cout << entry.id << '\n';
+
+        for (const auto& player : entry.players) std::cout << player << " ";
+
+        std::cout << "\nRating: " << entry.rating << "\n\n";
+    }
+
+    save_to_json(replays, "data/replays_metadata.json");
 }
 
 // Target folder data

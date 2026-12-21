@@ -14,3 +14,8 @@ How?
 Need to find out which mons are allowed, and battle data from past games to see what the current meta is at
 - How do i extract data from pokemon shodowns? (using cpr)
 - What do i do with this data?
+
+## Analyse stuff
+
+## Simulate
+- battle sims
