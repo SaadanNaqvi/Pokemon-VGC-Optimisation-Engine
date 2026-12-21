@@ -4,10 +4,15 @@
 #include <unordered_set>
 #include <vector>
 #include <fstream>
-
-#include "common/pokemon_entery.hpp"
+#include <string>
 
 using json = nlohmann::json;
+
+struct PokemonEntry{
+    std::string dex_num;
+    std::string species;
+    std::string form;
+};
 
 void save_to_json(const std::vector<PokemonEntry>& roster, const std::string filepath){
     json out = json::array();
