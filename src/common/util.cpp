@@ -1,9 +1,9 @@
-#include "data_acq/util.hpp"
+#include "common/util.hpp"
 
 #include <fstream>
 #include <sstream>
 
-std::vector<std::string> split(const std::string& str, char delimiter) {
+std::vector<std::string> split(const std::string& str, char delimiter){
     std::vector<std::string> result;
     std::stringstream ss(str);
     std::string token;
@@ -15,7 +15,7 @@ std::vector<std::string> split(const std::string& str, char delimiter) {
     return result;
 }
 
-std::string dump_lines(const ojson& array, int indent) {
+std::string dump_lines(const ojson& array, int indent){
     const std::string pad(indent, ' ');
     std::string out;
 
@@ -27,7 +27,7 @@ std::string dump_lines(const ojson& array, int indent) {
     return out;
 }
 
-bool write_json_lines(const std::string& path, const ojson& array) {
+bool write_json_lines(const std::string& path, const ojson& array){
     std::ofstream file(path);
     if (!file) return false;
 

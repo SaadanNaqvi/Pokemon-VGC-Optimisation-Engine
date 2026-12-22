@@ -1,5 +1,5 @@
 #include "data_acq/battle_parser.hpp"
-#include "data_acq/util.hpp"
+#include "common/util.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -209,6 +209,7 @@ namespace{
             {"ability", p.ability},
             {"moves", p.moves},
             {"nature", p.nature},
+            {"gender", p.gender},
             {"brought", p.brought},
             {"lead", p.lead}
         };

@@ -1,6 +1,6 @@
 #include "data_acq/regulation_scraper.hpp"
-#include "data_acq/types.hpp"
-#include "data_acq/util.hpp"
+#include "common/types.hpp"
+#include "common/util.hpp"
 
 #include <algorithm>
 #include <cpr/cpr.h>

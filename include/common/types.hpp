@@ -1,16 +1,28 @@
 #pragma once
 
-#include "common/pokemon_set.hpp"
+#include <string>
+#include <vector>
 
-// One legal species / forme from Showdown's Champions data.
+struct PokemonSet{
+    std::string species;
+    std::string item;
+    std::string ability;
+    std::vector<std::string> moves;
+    std::string nature;
+    std::string gender;
+    bool brought = false; 
+    bool lead = false;
+};
+
+
 struct PokemonEntry {
-    std::string id;        // Showdown id, e.g. "charizardmegax"
-    std::string name;      // display name, e.g. "Charizard-Mega-X"
+    std::string id; // Showdown id, e.g. "charizardmegax"
+    std::string name; // display name, e.g. "Charizard-Mega-X"
     int dex_num = 0;
-    std::string species;   // base species, e.g. "Charizard"
-    std::string form;      // forme suffix without base name, e.g. "Mega-X" ("" for base)
+    std::string species; // base species, e.g. "Charizard"
+    std::string form; // forme suffix without base name, e.g. "Mega-X" 
     bool is_mega = false;
-    bool battle_only = false; // only exists mid-battle (e.g. Aegislash-Blade)
+    bool battle_only = false; // only exists mid battle 
 };
 
 struct ReplayEntry {
