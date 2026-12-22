@@ -16,6 +16,9 @@ Need to find out which mons are allowed, and battle data from past games to see 
 - What do i do with this data?
 
 ## Analyse stuff
+- Need to analyse with team comps win against what other team comps, popular matchups, popular comps people play
 
 ## Simulate
 - battle sims
+- I can just straight up need to host my own pokemon battlegrounds local server and run the format. turns out i didnt even need to scrape which
+pokemon are allowed cause i can just simulate that specific ruleset and analyse that.

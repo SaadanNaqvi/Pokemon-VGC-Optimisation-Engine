@@ -1,7 +1,6 @@
 #pragma once
 
-#include <string>
-#include <vector>
+#include "common/pokemon_set.hpp"
 
 // One legal species / forme from Showdown's Champions data.
 struct PokemonEntry {
@@ -20,17 +19,6 @@ struct ReplayEntry {
     std::vector<std::string> players;
     int rating = 0; // 0 = unrated / unknown
     long long upload_time = 0; // unix seconds
-};
-
-struct PokemonSet {
-    std::string species;
-    std::string item;
-    std::string ability;
-    std::vector<std::string> moves;
-    std::string nature;
-    std::string gender;
-    bool brought = false; // actually appeared in the battle (you bring 4 of 6)
-    bool lead = false; // one of the two starting Pokemon
 };
 
 struct BattleEvent {
