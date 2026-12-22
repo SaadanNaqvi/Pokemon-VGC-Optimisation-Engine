@@ -28,25 +28,18 @@ add_executable(vgc_engine
 )
 target_include_directories(vgc_engine PRIVATE include)
 
-# Regulation allowed scraper
-
-add_executable(regulation_allowed_scraper
-    src/data_acq/regulation_allowed_scraper.cpp
-)
-
-add_executable(showdown_scraper
+# Data acquisition (regulation roster + Showdown replays) as one executable
+add_executable(data_acq
+    src/data_acq/main.cpp
+    src/data_acq/util.cpp
+    src/data_acq/regulation_scraper.cpp
     src/data_acq/showdown_scraper.cpp
 )
-
-target_include_directories(regulation_allowed_scraper PRIVATE include)
-target_include_directories(showdown_scraper PRIVATE include)
-target_link_libraries(regulation_allowed_scraper PRIVATE cpr::cpr nlohmann_json::nlohmann_json)
-target_link_libraries(showdown_scraper PRIVATE cpr::cpr nlohmann_json::nlohmann_json)
+target_include_directories(data_acq PRIVATE include)
+target_link_libraries(data_acq PRIVATE cpr::cpr nlohmann_json::nlohmann_json)
 
 
 # Compiler warnings
-target_compile_options(vgc_engine PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-)
+foreach(tgt vgc_engine data_acq)
+    target_compile_options(${tgt} PRIVATE -Wall -Wextra -Wpedantic)
+endforeach()
