@@ -1,99 +1,120 @@
 #include "data_acq/regulation_scraper.hpp"
 #include "data_acq/types.hpp"
+#include "data_acq/util.hpp"
 
-#include <iostream>
+#include <algorithm>
 #include <cpr/cpr.h>
+#include <iostream>
 #include <nlohmann/json.hpp>
-#include <unordered_set>
-#include <vector>
-#include <fstream>
-#include <string>
+#include <optional>
 
 using json = nlohmann::json;
 
-namespace{
-    void save_roster_json(const std::vector<PokemonEntry>& roster, const std::string& filepath){
-        json out = json::array();
+namespace {
+    const std::string kFormatsDataUrl = "https://raw.githubusercontent.com/smogon/pokemon-showdown/master/data/mods/champions/formats-data.ts";
+    const std::string kPokedexUrl = "https://play.pokemonshowdown.com/data/pokedex.json";
 
-        for (const auto& entry : roster){
+    std::optional<std::string> fetch(const std::string& url){
+        const cpr::Response r = cpr::Get(
+            cpr::Url{url},
+            cpr::Header{{"User-Agent", "VGCOptimisationEngine/0.1"}},
+            cpr::Timeout{30000});
+
+        if (r.status_code != 200) {
+            std::cerr << "Request failed (" << r.status_code << "): " << url << '\n';
+            return std::nullopt;
+        }
+        return r.text;
+    }
+
+    std::vector<std::string> eligible_ids(const std::string& ts) {
+        std::vector<std::string> ids;
+        std::string current;
+        bool nonstandard = false;
+
+        auto flush = [&] {
+            if (!current.empty() && !nonstandard) ids.push_back(current);
+            current.clear();
+        };
+
+        for (const auto& line : split(ts, '\n')) {
+            const bool entry_start = line.size() > 4 && line[0] == '\t' && line[1] != '\t' &&
+                                    line.compare(line.size() - 3, 3, ": {") == 0;
+            if (entry_start) {
+                flush();
+                current = line.substr(1, line.size() - 4);
+                nonstandard = false;
+            } else if (!current.empty() && line.rfind("\t\t", 0) == 0 &&
+                    line.find("isNonstandard") != std::string::npos) {
+                nonstandard = true;
+            }
+        }
+        flush();
+
+        return ids;
+    }
+
+    void save_roster_json(const std::vector<PokemonEntry>& roster, const std::string& filepath) {
+        ojson out = ojson::array();
+
+        for (const auto& e : roster) {
             out.push_back({
-                {"dex_num", entry.dex_num},
-                {"species", entry.species},
-                {"form", entry.form},
-                {"full_name", entry.species + entry.form},
-                {"is_mega", entry.form.rfind("-Mega", 0) == 0}
+                {"dex_num", e.dex_num},
+                {"id", e.id},
+                {"name", e.name},
+                {"species", e.species},
+                {"form", e.form},
+                {"is_mega", e.is_mega},
+                {"battle_only", e.battle_only}
             });
         }
 
-        std::ofstream file(filepath);
-        file << out.dump(2) << "\n";
+        if (!write_json_lines(filepath, out)) {
+            std::cerr << "Could not write " << filepath << std::endl;
+        }
     }
 
-    void parse_roster(const std::string& raw_json){
-        json data = json::parse(raw_json, nullptr, false);
-        if (data.is_discarded() || !data.contains("parse") || !data["parse"].contains("wikitext")){
-            std::cerr << "Unexpected JSON structure.\n";
-            return;
-        }
-
-        std::string wikitext = data["parse"]["wikitext"]["*"].get<std::string>();
-        std::vector<PokemonEntry> roster;
-
-        size_t pos = 0;
-
-        while ((pos = wikitext.find("{{ChampsCard|", pos)) != std::string::npos) {
-            size_t line_end = wikitext.find('\n', pos);
-            std::string card = wikitext.substr(pos, line_end - pos);
-
-            size_t p1 = card.find('|') + 1;
-            size_t p2 = card.find('|', p1);
-            std::string dex = card.substr(p1, p2 - p1);
-            size_t p3 = card.find_first_of("|}", p2 + 1);
-            std::string species = card.substr(p2 + 1, p3 - (p2 + 1));
-            std::string form;
-            size_t ig_pos = card.find("ig=");
-            if(ig_pos != std::string::npos){
-                size_t ig_start = ig_pos + 3;
-                size_t ig_end = card.find_first_of("|}", ig_start);
-                form = card.substr(ig_start, ig_end - ig_start);
-            }
-
-            roster.push_back({dex, species, form});
-            pos = line_end;
-        }
-
-        std::cout << "Total legal entries (including forms & Megas): " << roster.size() << "\n\n";
-        for(const auto& entry : roster){
-            if (entry.form.empty()) std::cout << "[" << entry.dex_num << "] " << entry.species << "\n";   
-            else std::cout << "[" << entry.dex_num << "] " << entry.form << " (Base: " << entry.species << ")\n";
-        }
-
-        save_roster_json(roster, "data/regulation_mons.json");
-    }
 }
 
 int run_regulation_scraper(){
-    const cpr::Response r= cpr::Get(
-        cpr::Url{"https://bulbapedia.bulbagarden.net/w/api.php"},
-        cpr::Parameters{
-            {"action", "parse"},
-            {"page", "Regulation_Set_M-D"},
-            {"prop", "wikitext"},
-            {"format", "json"}
-        },
+    const auto formats = fetch(kFormatsDataUrl);
+    const auto dex_raw = fetch(kPokedexUrl);
+    if (!formats || !dex_raw) return 1;
 
-        cpr::Header{{"User-Agent", "PokemonRegScraper/1.0"}}
-    );
-
-    switch(r.status_code){
-        case 200:
-            parse_roster(r.text);
-            break;
-        default:
-            std::cerr << "Request failed with status: " << r.status_code << std::endl;
-            return 1;
-
+    const json dex = json::parse(*dex_raw, nullptr, false);
+    if (dex.is_discarded() || !dex.is_object()) {
+        std::cerr << "Unexpected pokedex JSON.\n";
+        return 1;
     }
 
+    std::vector<PokemonEntry> roster;
+
+    for (const auto& id : eligible_ids(*formats)) {
+        const auto it = dex.find(id);
+        if (it == dex.end()) {
+            std::cerr << "Warning: " << id << " is legal but missing from the pokedex\n";
+            continue;
+        }
+
+        PokemonEntry e;
+        e.id = id;
+        e.name = it->value("name", id);
+        e.dex_num = it->value("num", 0);
+        e.species = it->contains("baseSpecies") ? it->value("baseSpecies", e.name) : e.name;
+        e.form = it->contains("forme") ? it->value("forme", "") : "";
+        e.is_mega = e.form.find("Mega") != std::string::npos;
+        e.battle_only = it->contains("battleOnly") && !(*it)["battleOnly"].is_null();
+        roster.push_back(e);
+    }
+
+    std::sort(roster.begin(), roster.end(), [](const PokemonEntry& a, const PokemonEntry& b) {
+        return a.dex_num != b.dex_num ? a.dex_num < b.dex_num : a.id < b.id;
+    });
+
+    const auto megas = std::count_if(roster.begin(), roster.end(), [](const auto& e) { return e.is_mega; });
+    const auto battle_only = std::count_if(roster.begin(), roster.end(), [](const auto& e) { return e.battle_only; });
+    std::cout << "Legal entries: " << roster.size() << " (" << megas << " megas, " << battle_only << " battle-only formes)\n";
+
+    save_roster_json(roster, "data/regulation_mons.json");
     return 0;
 }

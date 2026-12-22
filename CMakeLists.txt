@@ -32,6 +32,7 @@ target_include_directories(vgc_engine PRIVATE include)
 add_executable(data_acq
     src/data_acq/main.cpp
     src/data_acq/util.cpp
+    src/data_acq/battle_parser.cpp
     src/data_acq/regulation_scraper.cpp
     src/data_acq/showdown_scraper.cpp
 )
