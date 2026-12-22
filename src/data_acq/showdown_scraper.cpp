@@ -17,6 +17,44 @@ struct ReplayEntry{
     long long upload_time;
 };
 
+struct BattleEntry {
+    std::string id;
+    std::string player1;
+    std::string player2;
+    std::string winner;
+
+    std::vector<std::string> battle_log;
+};
+
+void download_replay(const std::string& replay_id){
+    std::string endpoint = "https://replay.pokemonshowdown.com/" + replay_id + ".json";
+
+    const cpr::Response r = cpr::Get(cpr::Url{endpoint});
+
+    if(r.status_code != 200) {
+        std::cerr << "Failed to download: " << replay_id << '\n';
+        return;
+    }
+
+    json data = json::parse(r.text, nullptr, false);
+
+    if(data.is_discarded() || !data.contains("log")){
+        std::cerr << "Invalid replay data: " << replay_id << '\n';
+        return;
+    }
+
+    std::ofstream file("data/replays/" + replay_id + ".json");
+
+    if(!file) {
+        std::cerr << "Could not save replay: " << replay_id << '\n';
+        return;
+    }
+
+    file << data.dump(2) << '\n';
+
+    std::cout << "Downloaded: " << replay_id << '\n';
+}
+
 int get_rating(const json& replay) {
     if(!replay.contains("rating") || replay["rating"].is_null()) return 0;
 
@@ -91,6 +129,10 @@ void parse_data(const std::string& raw_json){
     }
 
     save_to_json(replays, "data/replays_metadata.json");
+
+    for(const auto& entry : replays){
+        download_replay(entry.id);
+    }
 }
 
 // Target folder data
