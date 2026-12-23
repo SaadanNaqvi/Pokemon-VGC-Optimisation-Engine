@@ -6,9 +6,11 @@
 
 #include "analysis/usage.hpp"
 #include "common/battle_loader.hpp"
+#include "analysis/stats.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage [top_n]]";
+    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups [top_n]]";
+    constexpr int kMinGames = 20;
 
     [[nodiscard]]
     Result<size_t> parse_count(std::string_view text){
@@ -39,12 +41,53 @@ namespace{
         }
     }
 
+    std::string short_name(const std::string& name, size_t width){
+        return name.size() <= width ? name : name.substr(0, width);
+    }
+
+    // Row Pokemon's win% against the column Pokemon, for the `top` most-brought Pokemon.
+    void print_matchups(const MatchupTable& matchups, const UsageTable& usage, size_t top){
+        std::vector<std::pair<std::string, int>> order;
+        for (const auto& [name, u] : usage){
+            if (u.used > 0) order.emplace_back(name, u.used);
+        }
+        std::sort(order.begin(), order.end(), [](const auto& a, const auto& b){
+            return a.second != b.second ? a.second > b.second : a.first < b.first;
+        });
+        if (top > 0 && order.size() > top) order.resize(top);
+
+        constexpr int kLabel = 20;
+        constexpr int kCell = 8;
+        const auto flags = std::cout.flags();
+        const auto precision = std::cout.precision();
+
+        std::cout << std::setw(kLabel) << "";
+        for (const auto& [col, used] : order) std::cout << std::right << std::setw(kCell) << short_name(col, kCell - 1);
+        std::cout << '\n' << std::fixed << std::setprecision(1);
+
+        for (const auto& [row, used] : order){
+            std::cout << std::left << std::setw(kLabel) << short_name(row, kLabel - 1) << std::right;
+            for (const auto& [col, col_used] : order){
+                const MatchupStats* cell = find_matchup(matchups, row, col);
+                if (!cell || cell->games < kMinGames) std::cout << std::setw(kCell) << "-";
+                else std::cout << std::setw(kCell) << 100.0 * cell->win_rate();
+            }
+            std::cout << '\n';
+        }
+
+        std::cout << "\nwin% of the row Pokemon vs the column Pokemon (both brought, games with a winner)." << "\n'-' = fewer than " << kMinGames << " games. The diagonal is a mirror match, so it is always 50.0.\n";
+        std::cout.flags(flags);
+        std::cout.precision(precision);
+    }
+
     [[nodiscard]]
     Result<void> run(int argc, char* argv[]){
         const std::string_view cmd = argc > 1 ? argv[1] : "usage";
-        if (cmd != "usage") return std::unexpected(Error{ErrorCode::Parse, "unknown command '" + std::string(cmd) + "'. " + std::string(kUsage)});
+        if (cmd != "usage" && cmd != "matchups"){
+            return std::unexpected(Error{ErrorCode::Parse, "unknown command '" + std::string(cmd) + "'. " + std::string(kUsage)});
+        }
 
-        size_t top = 20;
+        size_t top = cmd == "usage" ? 20 : 12;
         if (argc > 2){
             const auto n = parse_count(argv[2]);
             if (!n) return std::unexpected(n.error());
@@ -54,7 +97,9 @@ namespace{
         const auto battles = load_battles();
         if (!battles) return std::unexpected(battles.error());
 
-        print_usage(compute_usage(*battles), battles->size() * 2, top);
+        const UsageTable usage = compute_usage(*battles);
+        if (cmd == "usage") print_usage(usage, battles->size() * 2, top);
+        else print_matchups(compute_matchups(*battles), usage, top);
         return {};
     }
 }

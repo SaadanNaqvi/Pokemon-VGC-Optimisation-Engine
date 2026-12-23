@@ -3,7 +3,7 @@
 UsageTable compute_usage(const std::vector<BattleEntry>& battles){
     UsageTable usage;
 
-    for (const BattleEntry& b : battles){
+    for(const BattleEntry& b : battles){
         for (Side s : {Side::P1, Side::P2}){
             for (const Pokemon& mon : b.team(s)){
                 UsageStats& u = usage[mon.canonical_name()];
