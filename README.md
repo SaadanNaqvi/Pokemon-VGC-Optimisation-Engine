@@ -6,3 +6,7 @@ Build: cmake -S . -B build (Need to do once)
 
 
 run to build: cmake --build build
+
+
+## Phase 1: Data Acquisition
+Scraped 8583 replays metaday and their replays!

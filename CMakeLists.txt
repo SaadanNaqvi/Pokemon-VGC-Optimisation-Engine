@@ -57,6 +57,14 @@ add_executable(vgc_analysis
 target_link_libraries(vgc_analysis PRIVATE vgc_common)
 
 
+# Tests
+option(VGC_BUILD_TESTS "Build unit tests" ON)
+if(VGC_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+
 # Compiler warnings
 option(VGC_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
