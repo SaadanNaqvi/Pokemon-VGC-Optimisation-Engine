@@ -52,11 +52,16 @@ target_link_libraries(data_acq PRIVATE vgc_common cpr::cpr)
 
 
 # Analysis (usage stats, simulation, ...) works off data/battles.json via vgc_common
-add_executable(vgc_analysis
-    src/analysis/main.cpp
+add_library(vgc_analysis_lib STATIC
     src/analysis/usage.cpp
 )
-target_link_libraries(vgc_analysis PRIVATE vgc_common)
+target_include_directories(vgc_analysis_lib PUBLIC include)
+target_link_libraries(vgc_analysis_lib PUBLIC vgc_common)
+
+add_executable(vgc_analysis
+    src/analysis/main.cpp
+)
+target_link_libraries(vgc_analysis PRIVATE vgc_analysis_lib)
 
 
 # Tests
@@ -70,7 +75,7 @@ endif()
 # Compiler warnings
 option(VGC_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
-foreach(tgt vgc_engine vgc_common data_acq vgc_analysis)
+foreach(tgt vgc_engine vgc_common data_acq vgc_analysis_lib vgc_analysis)
     target_compile_options(${tgt} PRIVATE
         -Wall -Wextra -Wpedantic
         -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wnull-dereference

@@ -83,4 +83,13 @@ struct BattleEntry {
 
     [[nodiscard]]
     bool won(Side s) const { return winner_side() == s; }
+
+    // true if `mon` (a member of team(s)) mega evolved at any point in this battle
+    [[nodiscard]]
+    bool mega_evolved(Side s, const Pokemon& mon) const{
+        for (const auto& e : events){
+            if (e.event == "mega" && e.player == side_name(s) && e.pokemon == mon.name()) return true;
+        }
+        return false;
+    }
 };

@@ -77,3 +77,39 @@ TEST(BattleEntryWinner, WorksOnAParsedLog){
     EXPECT_TRUE(b->won(Side::P2));
     EXPECT_EQ(b->player(*b->winner_side()), "Gary");
 }
+
+TEST(BattleEntryMega, OnlyTheMonThatMegaEvolvedOnThatSide){
+    BattleEntry b = make_battle("Ash");
+    b.team1.emplace_back("Delphox");
+    BattleEvent mega;
+    mega.player = "p1";
+    mega.pokemon = "Delphox";
+    mega.event = "mega";
+    b.events.push_back(mega);
+
+    EXPECT_TRUE(b.mega_evolved(Side::P1, b.team1[1]));
+    EXPECT_FALSE(b.mega_evolved(Side::P1, b.team1[0]));
+    EXPECT_FALSE(b.mega_evolved(Side::P2, b.team1[1]));
+}
+
+TEST(BattleEntryMega, IgnoresOtherEventsForTheSamePokemon){
+    BattleEntry b = make_battle("Ash");
+    BattleEvent move;
+    move.player = "p1";
+    move.pokemon = "Garchomp";
+    move.event = "move";
+    b.events.push_back(move);
+    EXPECT_FALSE(b.mega_evolved(Side::P1, b.team1[0]));
+}
+
+TEST(BattleEntryMega, MatchesTheRealReplay){
+    const auto b = parse_battle_log(
+        "|player|p1|Ash|1|1500\n|player|p2|Gary|2|1400\n"
+        "|poke|p1|Delphox, L50, F|\n|poke|p1|Garchomp, L50|\n|poke|p2|Rotom, L50|\n"
+        "|switch|p1a: Fox|Delphox, L50, F|100/100\n|switch|p1b: Chompy|Garchomp, L50|100/100\n"
+        "|switch|p2a: Rotom|Rotom, L50|100/100\n"
+        "|turn|1\n|-mega|p1a: Fox|Delphox|Delphoxite\n");
+    ASSERT_TRUE(b);
+    EXPECT_TRUE(b->mega_evolved(Side::P1, b->team1[0]));
+    EXPECT_FALSE(b->mega_evolved(Side::P1, b->team1[1]));
+}
