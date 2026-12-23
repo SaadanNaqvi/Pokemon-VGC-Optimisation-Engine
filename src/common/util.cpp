@@ -1,5 +1,6 @@
 #include "common/util.hpp"
 
+#include <cctype>
 #include <fstream>
 
 std::vector<std::string> split(std::string_view str, char delimiter){
@@ -17,6 +18,14 @@ std::vector<std::string> split(std::string_view str, char delimiter){
     }
 
     return result;
+}
+
+std::string to_id(std::string_view s){
+    std::string out;
+    for (unsigned char c : s){
+        if (std::isalnum(c)) out += static_cast<char>(std::tolower(c));
+    }
+    return out;
 }
 
 std::string dump_lines(const ojson& array, int indent){

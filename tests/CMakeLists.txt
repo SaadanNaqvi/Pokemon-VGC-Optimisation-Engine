@@ -2,6 +2,8 @@ find_package(GTest REQUIRED)
 include(GoogleTest)
 
 add_executable(vgc_tests
+    pokemon_test.cpp
+    battle_entry_test.cpp
     battle_text_test.cpp
     util_test.cpp
     battle_parser_test.cpp

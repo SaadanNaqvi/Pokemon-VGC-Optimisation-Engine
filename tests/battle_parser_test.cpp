@@ -30,10 +30,10 @@ namespace{
         return r ? std::move(*r) : BattleEntry{};
     }
 
-    std::vector<std::string> species_where(const TeamList& team, bool PokemonSet::* flag){
+    std::vector<std::string> species_where(const Team& team, bool (Pokemon::*flag)() const){
         std::vector<std::string> out;
         for (const auto& p : team){
-            if (p.*flag) out.push_back(p.species);
+            if ((p.*flag)()) out.push_back(p.name());
         }
         return out;
     }
@@ -70,22 +70,22 @@ TEST(RealReplay, Bo3WithOpenTeamSheets){
     ASSERT_EQ(b.team1.size(), 6u);
     ASSERT_EQ(b.team2.size(), 6u);
 
-    const PokemonSet& first = b.team1[0];
-    EXPECT_EQ(first.species, "Regieleki");
-    EXPECT_EQ(first.item, "Magnet");
-    EXPECT_EQ(first.ability, "Transistor");
-    EXPECT_EQ(first.nature, "Modest");
-    EXPECT_EQ(first.moves, (Names{"Protect", "Electroweb", "Thunderbolt", "VoltSwitch"}));
-    EXPECT_EQ(b.team1[1].gender, "F");
+    const Pokemon& first = b.team1[0];
+    EXPECT_EQ(first.name(), "Regieleki");
+    EXPECT_EQ(first.item(), "Magnet");
+    EXPECT_EQ(first.ability(), "Transistor");
+    EXPECT_EQ(first.nature(), "Modest");
+    EXPECT_EQ(first.moves(), (Names{"Protect", "Electroweb", "Thunderbolt", "VoltSwitch"}));
+    EXPECT_EQ(b.team1[1].gender(), "F");
 }
 
 TEST(RealReplay, Bo3BroughtAndLeadFollowTheLog){
     const BattleEntry b = parse_fixture("bo3_with_sheets.json");
 
-    EXPECT_EQ(species_where(b.team1, &PokemonSet::brought), (Names{"Regieleki", "Delphox", "Tinkaton", "Sneasler"}));
-    EXPECT_EQ(species_where(b.team1, &PokemonSet::lead), (Names{"Regieleki", "Delphox"}));
-    EXPECT_EQ(species_where(b.team2, &PokemonSet::brought), (Names{"Metagross", "Regidrago", "Indeedee-F", "Whimsicott"}));
-    EXPECT_EQ(species_where(b.team2, &PokemonSet::lead), (Names{"Regidrago", "Whimsicott"}));
+    EXPECT_EQ(species_where(b.team1, &Pokemon::brought), (Names{"Regieleki", "Delphox", "Tinkaton", "Sneasler"}));
+    EXPECT_EQ(species_where(b.team1, &Pokemon::lead), (Names{"Regieleki", "Delphox"}));
+    EXPECT_EQ(species_where(b.team2, &Pokemon::brought), (Names{"Metagross", "Regidrago", "Indeedee-F", "Whimsicott"}));
+    EXPECT_EQ(species_where(b.team2, &Pokemon::lead), (Names{"Regidrago", "Whimsicott"}));
 }
 
 TEST(RealReplay, Bo3Events){
@@ -132,14 +132,13 @@ TEST(RealReplay, LadderWithoutSheetsUsesTeamPreview){
 
     ASSERT_EQ(b.team1.size(), 6u);
     ASSERT_EQ(b.team2.size(), 6u);
-    EXPECT_EQ(b.team1[0].species, "Arcanine-Hisui");
-    EXPECT_TRUE(b.team1[0].item.empty());
-    EXPECT_TRUE(b.team1[0].moves.empty());
+    EXPECT_EQ(b.team1[0].name(), "Arcanine-Hisui");
+    EXPECT_FALSE(b.team1[0].has_build());
 
-    EXPECT_EQ(species_where(b.team1, &PokemonSet::brought), (Names{"Arcanine-Hisui", "Raichu", "Staraptor", "Gholdengo"}));
-    EXPECT_EQ(species_where(b.team1, &PokemonSet::lead), (Names{"Staraptor", "Gholdengo"}));
-    EXPECT_EQ(species_where(b.team2, &PokemonSet::brought), (Names{"Raichu", "Staraptor", "Heatran", "Latios"}));
-    EXPECT_EQ(species_where(b.team2, &PokemonSet::lead), (Names{"Raichu", "Latios"}));
+    EXPECT_EQ(species_where(b.team1, &Pokemon::brought), (Names{"Arcanine-Hisui", "Raichu", "Staraptor", "Gholdengo"}));
+    EXPECT_EQ(species_where(b.team1, &Pokemon::lead), (Names{"Staraptor", "Gholdengo"}));
+    EXPECT_EQ(species_where(b.team2, &Pokemon::brought), (Names{"Raichu", "Staraptor", "Heatran", "Latios"}));
+    EXPECT_EQ(species_where(b.team2, &Pokemon::lead), (Names{"Raichu", "Latios"}));
     EXPECT_EQ(b.events.size(), 29u);
 }
 
@@ -204,13 +203,13 @@ TEST(ParseBattleLog, GameNumberComesFromTheBestOfBanner){
 
 TEST(ParseBattleLog, OnlyOpeningSwitchesAreLeads){
     const BattleEntry b = parse_log(kPreview + kOpening + "|turn|1\n|switch|p1b: Sneezes|Sneasler, L50, F|100/100\n");
-    EXPECT_EQ(species_where(b.team1, &PokemonSet::brought), (Names{"Garchomp", "Sneasler"}));
-    EXPECT_EQ(species_where(b.team1, &PokemonSet::lead), (Names{"Garchomp"}));
+    EXPECT_EQ(species_where(b.team1, &Pokemon::brought), (Names{"Garchomp", "Sneasler"}));
+    EXPECT_EQ(species_where(b.team1, &Pokemon::lead), (Names{"Garchomp"}));
 }
 
 TEST(ParseBattleLog, FormeMatchesTheBaseSpeciesOnTheTeam){
     const BattleEntry b = parse_log(kPreview + kOpening + "|turn|1\n|move|p2a: Rotom|Hydro Pump|p1a: Chompy\n");
-    EXPECT_EQ(species_where(b.team2, &PokemonSet::brought), (Names{"Rotom"}));
+    EXPECT_EQ(species_where(b.team2, &Pokemon::brought), (Names{"Rotom"}));
     ASSERT_EQ(b.events.size(), 3u);
     EXPECT_EQ(b.events[1].pokemon, "Rotom");
     EXPECT_EQ(b.events[2].pokemon, "Rotom");
@@ -262,10 +261,10 @@ TEST(ParseBattleLog, ShowteamBeatsPreviewAndMarksTheSheet){
     EXPECT_TRUE(b.sheet1);
     EXPECT_FALSE(b.sheet2);
     ASSERT_EQ(b.team1.size(), 1u);
-    EXPECT_EQ(b.team1[0].item, "LifeOrb");
-    EXPECT_EQ(b.team1[0].moves, (Names{"Earthquake", "Protect"}));
+    EXPECT_EQ(b.team1[0].item(), "LifeOrb");
+    EXPECT_EQ(b.team1[0].moves(), (Names{"Earthquake", "Protect"}));
     ASSERT_EQ(b.team2.size(), 1u);
-    EXPECT_TRUE(b.team2[0].item.empty());
+    EXPECT_FALSE(b.team2[0].has_build());
 }
 
 TEST(ParseBattleLog, NoSwitchMeansNoTeamsEvenWithPreview){
@@ -304,5 +303,5 @@ TEST(ParseBattle, SameInputGivesSameOutput){
     ASSERT_TRUE(a);
     ASSERT_TRUE(b);
     EXPECT_EQ(a->events.size(), b->events.size());
-    EXPECT_EQ(a->team1[0].species, b->team1[0].species);
+    EXPECT_EQ(a->team1[0].name(), b->team1[0].name());
 }

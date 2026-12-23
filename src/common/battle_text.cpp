@@ -1,6 +1,5 @@
 #include "common/battle_text.hpp"
 
-#include <cctype>
 #include <charconv>
 
 #include "common/util.hpp"
@@ -12,14 +11,6 @@ std::string_view LogLine::field(size_t i) const{
 }
 
 namespace battle_text{
-    std::string normalise(std::string_view s){
-        std::string out;
-        for (unsigned char c : s){
-            if (std::isalnum(c)) out += static_cast<char>(std::tolower(c));
-        }
-        return out;
-    }
-
     std::string_view side_of(std::string_view ident){
         return ident.substr(0, 2);
     }
@@ -33,10 +24,6 @@ namespace battle_text{
         return details.substr(0, details.find(','));
     }
 
-    std::string_view base_species(std::string_view species){
-        return species.substr(0, species.find('-'));
-    }
-
     int to_int(std::string_view text){
         int value = 0;
         std::from_chars(text.data(), text.data() + text.size(), value);
@@ -44,8 +31,8 @@ namespace battle_text{
     }
 
     // Packed team: NICK|SPECIES|ITEM|ABILITY|MOVES|NATURE|EVS|GENDER|IVS|SHINY|LEVEL|... joined by ']'
-    TeamList parse_team(std::string_view packed){
-        TeamList team;
+    Team parse_team(std::string_view packed){
+        Team team;
 
         for (const auto& member : split(packed, ']')){
             const auto f = split(member, '|');
@@ -56,32 +43,28 @@ namespace battle_text{
                 return i < f.size() ? f[i] : empty;
             };
 
-            PokemonSet p;
-            p.species = at(1).empty() ? at(0) : at(1);
-            p.item = at(2);
-            p.ability = at(3);
-            p.moves = split(at(4), ',');
-            p.nature = at(5);
-            p.gender = at(7);
+            Pokemon p(at(1).empty() ? at(0) : at(1));
+            p.set_item(at(2));
+            p.set_ability(at(3));
+            p.set_moves(split(at(4), ','));
+            p.set_nature(at(5));
+            p.set_gender(at(7));
             team.push_back(std::move(p));
         }
 
         return team;
     }
 
-    // Exact species match first, then base species ("Rotom-Wash" vs "Rotom").
-    std::optional<size_t> claim_slot(TeamList& team, std::string_view species, bool lead){
-        const std::string want = normalise(species);
-        const std::string base = normalise(base_species(species));
+    // Exact name first, then same species ("Rotom-Wash" in the log vs "Rotom" on the sheet).
+    std::optional<size_t> claim_slot(Team& team, std::string_view species, bool lead){
+        const Pokemon seen{std::string(species)};
 
         for (int pass = 0; pass < 2; pass++){
             for (size_t i = 0; i < team.size(); i++){
-                if (team[i].brought) continue;
-                const bool match = pass == 0 ? normalise(team[i].species) == want
-                                             : normalise(base_species(team[i].species)) == base;
+                if (team[i].brought()) continue;
+                const bool match = pass == 0 ? team[i].id() == seen.id() : team[i].is_species(seen.species());
                 if (!match) continue;
-                team[i].brought = true;
-                team[i].lead = lead;
+                team[i].mark_brought(lead);
                 return i;
             }
         }

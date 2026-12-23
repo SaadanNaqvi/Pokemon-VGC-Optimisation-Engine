@@ -5,9 +5,7 @@
 #include <string_view>
 #include <vector>
 
-#include "common/types.hpp"
-
-using TeamList = std::vector<PokemonSet>;
+#include "common/pokemon.hpp"
 
 class LogLine{
     public:
@@ -25,9 +23,6 @@ class LogLine{
 
 namespace battle_text{
     [[nodiscard]]
-    std::string normalise(std::string_view s);
-
-    [[nodiscard]]
     std::string_view side_of(std::string_view ident);
 
     [[nodiscard]]
@@ -37,14 +32,11 @@ namespace battle_text{
     std::string_view species_of(std::string_view details);
 
     [[nodiscard]]
-    std::string_view base_species(std::string_view species);
-
-    [[nodiscard]]
     int to_int(std::string_view text);
 
     [[nodiscard]]
-    TeamList parse_team(std::string_view packed);
+    Team parse_team(std::string_view packed);
 
     [[nodiscard]]
-    std::optional<size_t> claim_slot(TeamList& team, std::string_view species, bool lead);
+    std::optional<size_t> claim_slot(Team& team, std::string_view species, bool lead);
 }

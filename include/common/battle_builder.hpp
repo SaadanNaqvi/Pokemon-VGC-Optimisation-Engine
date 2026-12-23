@@ -22,15 +22,15 @@ class BattleBuilder{
 
         BattleEntry out_;
         int turn_ = 0;
-        TeamList preview1_, preview2_;
+        Team preview1_, preview2_;
         std::unordered_map<std::string, size_t> slot_;
         std::unordered_map<std::string, std::string> display_;
 
         static const std::unordered_map<std::string_view, Handler>& handlers();
         static std::string key_of(std::string_view ident);
 
-        TeamList* team_for(std::string_view side);
-        TeamList* preview_for(std::string_view side);
+        Team* team_for(std::string_view side);
+        Team* preview_for(std::string_view side);
         std::string resolve(std::string_view ident) const;
         void adopt_previews();
         void push_event(std::string_view event, std::string_view player, std::string pokemon, std::string move = {}, std::string target = {});

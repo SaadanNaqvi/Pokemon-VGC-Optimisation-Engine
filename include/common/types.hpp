@@ -1,29 +1,11 @@
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
-struct PokemonSet{
-    std::string species;
-    std::string item;
-    std::string ability;
-    std::vector<std::string> moves;
-    std::string nature;
-    std::string gender;
-    bool brought = false; 
-    bool lead = false;
-};
-
-
-struct PokemonEntry {
-    std::string id; // Showdown id, e.g. "charizardmegax"
-    std::string name; // display name, e.g. "Charizard-Mega-X"
-    int dex_num = 0;
-    std::string species; // base species, e.g. "Charizard"
-    std::string form; // forme suffix without base name, e.g. "Mega-X" 
-    bool is_mega = false;
-    bool battle_only = false; // only exists mid battle 
-};
+#include "common/pokemon.hpp"
 
 struct ReplayEntry {
     std::string id;
@@ -42,6 +24,21 @@ struct BattleEvent {
     std::string target;
 };
 
+enum class Side{ P1, P2 };
+
+[[nodiscard]]
+constexpr Side opponent(Side s){ return s == Side::P1 ? Side::P2 : Side::P1; }
+
+[[nodiscard]]
+constexpr std::string_view side_name(Side s){ return s == Side::P1 ? "p1" : "p2"; }
+
+[[nodiscard]]
+constexpr std::optional<Side> side_from(std::string_view name){
+    if (name == "p1") return Side::P1;
+    if (name == "p2") return Side::P2;
+    return std::nullopt;
+}
+
 struct BattleEntry {
     std::string id;
     std::string format;
@@ -56,10 +53,34 @@ struct BattleEntry {
 
     // Teams always list the 6 species from team preview. Items/abilities/moves are only
     // filled in when that player shared an open team sheet (always in Bo3, optional otherwise).
-    std::vector<PokemonSet> team1;
-    std::vector<PokemonSet> team2;
+    Team team1;
+    Team team2;
     bool sheet1 = false;
     bool sheet2 = false;
 
     std::vector<BattleEvent> events;
+
+    [[nodiscard]]
+    const Team& team(Side s) const { return s == Side::P1 ? team1 : team2; }
+
+    [[nodiscard]]
+    const std::string& player(Side s) const { return s == Side::P1 ? player1 : player2; }
+
+    [[nodiscard]]
+    int rating(Side s) const { return s == Side::P1 ? rating1 : rating2; }
+
+    [[nodiscard]]
+    bool has_sheet(Side s) const { return s == Side::P1 ? sheet1 : sheet2; }
+
+    // nullopt when nobody won (tie, aborted game) or the winner matches neither player
+    [[nodiscard]]
+    std::optional<Side> winner_side() const{
+        if (winner.empty()) return std::nullopt;
+        if (winner == player1) return Side::P1;
+        if (winner == player2) return Side::P2;
+        return std::nullopt;
+    }
+
+    [[nodiscard]]
+    bool won(Side s) const { return winner_side() == s; }
 };

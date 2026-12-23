@@ -7,28 +7,14 @@
 
 #include "data_acq/parse_stage.hpp"
 #include "common/battle_parser.hpp"
+#include "common/pokemon_json.hpp"
 #include "common/util.hpp"
 
 namespace fs = std::filesystem;
 
 namespace{
-    ojson set_to_json(const PokemonSet& p){
-        return{
-            {"species", p.species},
-            {"item", p.item},
-            {"ability", p.ability},
-            {"moves", p.moves},
-            {"nature", p.nature},
-            {"gender", p.gender},
-            {"brought", p.brought},
-            {"lead", p.lead}
-        };
-    }
-
-    ojson team_to_json(const std::vector<PokemonSet>& team){
-        ojson arr = ojson::array();
-        for (const auto& p : team) arr.push_back(set_to_json(p));
-        return arr;
+    ojson team_to_json(const Team& team){
+        return ojson(team);
     }
 
     ojson event_to_json(const BattleEvent& e){
@@ -40,7 +26,7 @@ namespace{
 
     std::string battle_to_text(const BattleEntry& b) {
         auto rating = [](int r) { return r > 0 ? ojson(r) : ojson(nullptr); };
-        const char* side = b.winner.empty() ? nullptr : (b.winner == b.player1 ? "p1" : (b.winner == b.player2 ? "p2" : nullptr));
+        const auto side = b.winner_side();
 
         ojson events = ojson::array();
         for (const auto& e : b.events) events.push_back(event_to_json(e));
@@ -52,7 +38,7 @@ namespace{
         o << "    \"game\": " << b.game_number << ",\n";
         o << "    \"turns\": " << b.turns << ",\n";
         o << "    \"winner\": " << ojson(b.winner).dump() << ",\n";
-        o << "    \"winner_side\": " << (side ? ojson(side) : ojson(nullptr)).dump() << ",\n";
+        o << "    \"winner_side\": " << (side ? ojson(std::string(side_name(*side))) : ojson(nullptr)).dump() << ",\n";
         o << "    \"players\": " << ojson{{"p1", {{"name", b.player1}, {"rating", rating(b.rating1)}}},
                                         {"p2", {{"name", b.player2}, {"rating", rating(b.rating2)}}}}.dump() << ",\n";
         o << "    \"team_sheets\": " << ojson{{"p1", b.sheet1}, {"p2", b.sheet2}}.dump() << ",\n";

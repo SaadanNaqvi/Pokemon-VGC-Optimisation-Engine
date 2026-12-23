@@ -31,6 +31,8 @@ target_include_directories(vgc_engine PRIVATE include)
 # Shared code used by every stage (types, JSON helpers, battle parser + loader)
 add_library(vgc_common STATIC
     src/common/util.cpp
+    src/common/pokemon.cpp
+    src/common/pokemon_json.cpp
     src/common/battle_loader.cpp
     src/common/battle_text.cpp
     src/common/battle_builder.cpp

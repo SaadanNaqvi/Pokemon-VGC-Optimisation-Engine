@@ -77,8 +77,10 @@ TEST_F(BattleLoader, ReadsAFullBattle){
     EXPECT_TRUE(b.sheet1);
     EXPECT_FALSE(b.sheet2);
     ASSERT_EQ(b.team1.size(), 1u);
-    EXPECT_EQ(b.team1[0].species, "Garchomp");
-    EXPECT_TRUE(b.team1[0].lead);
+    EXPECT_EQ(b.team1[0].name(), "Garchomp");
+    EXPECT_TRUE(b.team1[0].has_move("earthquake"));
+    EXPECT_TRUE(b.team1[0].brought());
+    EXPECT_TRUE(b.team1[0].lead());
     EXPECT_TRUE(b.team2.empty());
     ASSERT_EQ(b.events.size(), 1u);
     EXPECT_EQ(b.events[0].target, "Rotom");

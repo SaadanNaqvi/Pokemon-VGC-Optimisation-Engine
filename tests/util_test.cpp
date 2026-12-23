@@ -62,3 +62,23 @@ TEST_F(WriteJsonLines, UnwritablePathIsIoError){
     EXPECT_EQ(r.error().code, ErrorCode::Io);
     EXPECT_NE(r.error().message.find("missing"), std::string::npos);
 }
+
+TEST(ToId, LowercasesAndDropsPunctuation){
+    EXPECT_EQ(to_id("Mr. Mime-Galar"), "mrmimegalar");
+    EXPECT_EQ(to_id("Fake Out"), "fakeout");
+    EXPECT_EQ(to_id("FakeOut"), "fakeout");
+    EXPECT_EQ(to_id(""), "");
+}
+
+TEST(JsonOr, ReturnsValueOrFallback){
+    const ojson j = {{"a", 5}, {"b", nullptr}, {"c", "x"}};
+    EXPECT_EQ(json_or<int>(j, "a", 0), 5);
+    EXPECT_EQ(json_or<int>(j, "b", 7), 7);
+    EXPECT_EQ(json_or<int>(j, "missing", 9), 9);
+    EXPECT_EQ(json_or<std::string>(ojson::array(), "a", "none"), "none");
+}
+
+TEST(JsonOr, WrongTypeThrows){
+    const ojson j = {{"c", "x"}};
+    EXPECT_THROW(json_or<int>(j, "c", 0), ojson::exception);
+}

@@ -47,13 +47,13 @@ std::string BattleBuilder::key_of(std::string_view ident){
     return key;
 }
 
-TeamList* BattleBuilder::team_for(std::string_view side){
+Team* BattleBuilder::team_for(std::string_view side){
     if (side == "p1") return &out_.team1;
     if (side == "p2") return &out_.team2;
     return nullptr;
 }
 
-TeamList* BattleBuilder::preview_for(std::string_view side){
+Team* BattleBuilder::preview_for(std::string_view side){
     if (side == "p1") return &preview1_;
     if (side == "p2") return &preview2_;
     return nullptr;
@@ -103,17 +103,15 @@ void BattleBuilder::on_player(const LogLine& l){
 }
 
 void BattleBuilder::on_poke(const LogLine& l){
-    TeamList* preview = preview_for(l.field(2));
+    Team* preview = preview_for(l.field(2));
     if (!preview) return;
 
-    PokemonSet p;
-    p.species = std::string(species_of(l.field(3)));
-    preview->push_back(std::move(p));
+    preview->emplace_back(std::string(species_of(l.field(3))));
 }
 
 void BattleBuilder::on_showteam(const LogLine& l){
     const std::string_view side = l.field(2);
-    TeamList* team = team_for(side);
+    Team* team = team_for(side);
     if (!team) return;
 
     // the packed team contains '|' itself, so take everything after the third one
@@ -134,7 +132,7 @@ void BattleBuilder::on_switch(const LogLine& l){
     if (ident.size() < 4) return;
 
     adopt_previews();
-    TeamList* team = team_for(side_of(ident));
+    Team* team = team_for(side_of(ident));
     if (!team) return;
 
     const std::string key = key_of(ident);
@@ -146,7 +144,7 @@ void BattleBuilder::on_switch(const LogLine& l){
     }
 
     const bool known = slot != slot_.end() && slot->second < team->size();
-    display_[key] = known ? (*team)[slot->second].species : species;
+    display_[key] = known ? (*team)[slot->second].name() : species;
 
     push_event("switch", side_of(ident), display_[key]);
 }

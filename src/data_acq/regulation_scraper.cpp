@@ -55,18 +55,18 @@ namespace {
     }
 
     [[nodiscard]]
-    Result<void> save_roster_json(const std::vector<PokemonEntry>& roster, const std::string& filepath) {
+    Result<void> save_roster_json(const std::vector<Pokemon>& roster, const std::string& filepath) {
         ojson out = ojson::array();
 
         for (const auto& e : roster) {
             out.push_back({
-                {"dex_num", e.dex_num},
-                {"id", e.id},
-                {"name", e.name},
-                {"species", e.species},
-                {"form", e.form},
-                {"is_mega", e.is_mega},
-                {"battle_only", e.battle_only}
+                {"dex_num", e.dex_num()},
+                {"id", e.id()},
+                {"name", e.name()},
+                {"species", e.species()},
+                {"form", e.form()},
+                {"is_mega", e.is_mega()},
+                {"battle_only", e.battle_only()}
             });
         }
 
@@ -87,7 +87,7 @@ Result<void> run_regulation_scraper(){
         return std::unexpected(Error{ErrorCode::Parse, "unexpected pokedex JSON from " + kPokedexUrl});
     }
 
-    std::vector<PokemonEntry> roster;
+    std::vector<Pokemon> roster;
 
     try {
         // value() / get<T>() throw if a field has an unexpected type
@@ -98,14 +98,12 @@ Result<void> run_regulation_scraper(){
                 continue;
             }
 
-            PokemonEntry e;
-            e.id = id;
-            e.name = it->value("name", id);
-            e.dex_num = it->value("num", 0);
-            e.species = it->contains("baseSpecies") ? it->value("baseSpecies", e.name) : e.name;
-            e.form = it->contains("forme") ? it->value("forme", "") : "";
-            e.is_mega = e.form.find("Mega") != std::string::npos;
-            e.battle_only = it->contains("battleOnly") && !(*it)["battleOnly"].is_null();
+            const std::string name = it->value("name", id);
+            Pokemon e(name,
+                      it->contains("baseSpecies") ? it->value("baseSpecies", name) : name,
+                      it->contains("forme") ? it->value("forme", "") : "");
+            e.set_dex_num(it->value("num", 0));
+            e.set_battle_only(it->contains("battleOnly") && !(*it)["battleOnly"].is_null());
             roster.push_back(e);
         }
     } 
@@ -115,12 +113,12 @@ Result<void> run_regulation_scraper(){
 
     if (roster.empty()) return std::unexpected(Error{ErrorCode::Format, "no legal Pokemon found; formats-data layout may have changed"});
 
-    std::sort(roster.begin(), roster.end(), [](const PokemonEntry& a, const PokemonEntry& b) {
-        return a.dex_num != b.dex_num ? a.dex_num < b.dex_num : a.id < b.id;
+    std::sort(roster.begin(), roster.end(), [](const Pokemon& a, const Pokemon& b) {
+        return a.dex_num() != b.dex_num() ? a.dex_num() < b.dex_num() : a.id() < b.id();
     });
 
-    const auto megas = std::count_if(roster.begin(), roster.end(), [](const auto& e) { return e.is_mega; });
-    const auto battle_only = std::count_if(roster.begin(), roster.end(), [](const auto& e) { return e.battle_only; });
+    const auto megas = std::count_if(roster.begin(), roster.end(), [](const auto& e) { return e.is_mega(); });
+    const auto battle_only = std::count_if(roster.begin(), roster.end(), [](const auto& e) { return e.battle_only(); });
     std::cout << "Legal entries: " << roster.size() << " (" << megas << " megas, " << battle_only << " battle-only formes)\n";
 
     return save_roster_json(roster, "data/regulation_mons.json");

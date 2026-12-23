@@ -25,11 +25,9 @@ TEST(IdentHelpers, SideAndNick){
     EXPECT_EQ(nick_of("p2b: A: B"), "A: B");
 }
 
-TEST(IdentHelpers, SpeciesAndBase){
+TEST(IdentHelpers, SpeciesOfDetails){
     EXPECT_EQ(species_of("Garchomp, L50, M"), "Garchomp");
     EXPECT_EQ(species_of("Garchomp"), "Garchomp");
-    EXPECT_EQ(base_species("Rotom-Wash"), "Rotom");
-    EXPECT_EQ(base_species("Garchomp"), "Garchomp");
 }
 
 TEST(ToInt, ReadsLeadingInteger){
@@ -43,27 +41,23 @@ TEST(ToInt, NonNumbersAreZero){
     EXPECT_EQ(to_int("abc"), 0);
 }
 
-TEST(Normalise, LowercasesAndDropsPunctuation){
-    EXPECT_EQ(normalise("Mr. Mime-Galar"), "mrmimegalar");
-}
-
 TEST(ParseTeam, ReadsEveryField){
     const auto team = parse_team("Chompy|Garchomp|LifeOrb|RoughSkin|Earthquake,Protect|Jolly||M|||50]Rotom||Sitrus|Levitate|Thunderbolt|Bold||F|||50");
     ASSERT_EQ(team.size(), 2u);
 
-    EXPECT_EQ(team[0].species, "Garchomp");
-    EXPECT_EQ(team[0].item, "LifeOrb");
-    EXPECT_EQ(team[0].ability, "RoughSkin");
-    EXPECT_EQ(team[0].moves, (std::vector<std::string>{"Earthquake", "Protect"}));
-    EXPECT_EQ(team[0].nature, "Jolly");
-    EXPECT_EQ(team[0].gender, "M");
+    EXPECT_EQ(team[0].name(), "Garchomp");
+    EXPECT_EQ(team[0].item(), "LifeOrb");
+    EXPECT_EQ(team[0].ability(), "RoughSkin");
+    EXPECT_EQ(team[0].moves(), (std::vector<std::string>{"Earthquake", "Protect"}));
+    EXPECT_EQ(team[0].nature(), "Jolly");
+    EXPECT_EQ(team[0].gender(), "M");
 }
 
 TEST(ParseTeam, BlankSpeciesFallsBackToNick){
     const auto team = parse_team("Rotom||Sitrus|Levitate|Thunderbolt|Bold||F|||50");
     ASSERT_EQ(team.size(), 1u);
-    EXPECT_EQ(team[0].species, "Rotom");
-    EXPECT_EQ(team[0].gender, "F");
+    EXPECT_EQ(team[0].name(), "Rotom");
+    EXPECT_EQ(team[0].gender(), "F");
 }
 
 TEST(ParseTeam, SkipsTruncatedMembersAndEmptyInput){
@@ -72,49 +66,45 @@ TEST(ParseTeam, SkipsTruncatedMembersAndEmptyInput){
 }
 
 namespace{
-    TeamList make_team(std::initializer_list<const char*> species){
-        TeamList team;
-        for (const char* s : species){
-            PokemonSet p;
-            p.species = s;
-            team.push_back(p);
-        }
+    Team make_team(std::initializer_list<const char*> names){
+        Team team;
+        for (const char* n : names) team.emplace_back(n);
         return team;
     }
 }
 
 TEST(ClaimSlot, ExactMatchMarksBroughtAndLead){
-    TeamList team = make_team({"Garchomp", "Rotom-Wash"});
+    Team team = make_team({"Garchomp", "Rotom-Wash"});
     const auto i = claim_slot(team, "Rotom-Wash", true);
     ASSERT_TRUE(i.has_value());
     EXPECT_EQ(*i, 1u);
-    EXPECT_TRUE(team[1].brought);
-    EXPECT_TRUE(team[1].lead);
-    EXPECT_FALSE(team[0].brought);
+    EXPECT_TRUE(team[1].brought());
+    EXPECT_TRUE(team[1].lead());
+    EXPECT_FALSE(team[0].brought());
 }
 
 TEST(ClaimSlot, FallsBackToBaseSpecies){
-    TeamList team = make_team({"Garchomp", "Rotom"});
+    Team team = make_team({"Garchomp", "Rotom"});
     const auto i = claim_slot(team, "Rotom-Wash", false);
     ASSERT_TRUE(i.has_value());
     EXPECT_EQ(*i, 1u);
-    EXPECT_FALSE(team[1].lead);
+    EXPECT_FALSE(team[1].lead());
 }
 
 TEST(ClaimSlot, PrefersExactOverBase){
-    TeamList team = make_team({"Rotom", "Rotom-Wash"});
+    Team team = make_team({"Rotom", "Rotom-Wash"});
     EXPECT_EQ(claim_slot(team, "Rotom-Wash", false), 1u);
 }
 
 TEST(ClaimSlot, EachMemberCanOnlyBeClaimedOnce){
-    TeamList team = make_team({"Rotom-Wash", "Rotom"});
+    Team team = make_team({"Rotom-Wash", "Rotom"});
     EXPECT_EQ(claim_slot(team, "Rotom-Wash", false), 0u);
     EXPECT_EQ(claim_slot(team, "Rotom-Wash", false), 1u);
     EXPECT_FALSE(claim_slot(team, "Rotom-Wash", false).has_value());
 }
 
 TEST(ClaimSlot, UnknownSpeciesIsNullopt){
-    TeamList team = make_team({"Garchomp"});
+    Team team = make_team({"Garchomp"});
     EXPECT_FALSE(claim_slot(team, "Pikachu", false).has_value());
-    EXPECT_FALSE(team[0].brought);
+    EXPECT_FALSE(team[0].brought());
 }
