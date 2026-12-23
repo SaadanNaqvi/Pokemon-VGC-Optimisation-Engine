@@ -3,7 +3,7 @@
 #include <string_view>
 
 #include "common/error_handler.hpp"
-#include "data_acq/battle_parser.hpp"
+#include "data_acq/parse_stage.hpp"
 #include "data_acq/regulation_scraper.hpp"
 #include "data_acq/showdown_scraper.hpp"
 
