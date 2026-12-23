@@ -1,6 +1,3 @@
-#include "data_acq/battle_parser.hpp"
-#include "common/util.hpp"
-
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -8,6 +5,12 @@
 #include <iostream>
 #include <map>
 #include <sstream>
+#include <cstdlib>
+#include <system_error>
+
+#include "data_acq/battle_parser.hpp"
+#include "common/util.hpp"
+#include "common/error_handler.hpp"
 
 namespace fs = std::filesystem;
 
@@ -39,11 +42,10 @@ namespace {
     }
 
     // Packed team: NICK|SPECIES|ITEM|ABILITY|MOVES|NATURE|EVS|GENDER|IVS|SHINY|LEVEL|... joined by ']'
-    // SPECIES is blank when it equals NICK.
     std::vector<PokemonSet> parse_team(const std::string& packed) {
         std::vector<PokemonSet> team;
 
-        for (const auto& member : split(packed, ']')) {
+        for(const auto& member : split(packed, ']')){
             const auto f = split(member, '|');
             if (f.size() < 5) continue;
 
@@ -60,6 +62,12 @@ namespace {
         return team;
     }
 
+    // value() throws if the field exists with the wrong type; this just returns "".
+    std::string string_field(const ojson& j, const char* key){
+        const auto it = j.find(key);
+        return (it != j.end() && it->is_string()) ? it->get<std::string>() : std::string{};
+    }
+
     int parse_game_number(const std::string& line){
         const size_t p = line.find("Game ");
         return p == std::string::npos ? 0 : std::atoi(line.c_str() + p + 5);
@@ -67,13 +75,14 @@ namespace {
 
 }
 
-bool parse_battle(const std::string& raw_replay_json, BattleEntry& out){
+Result<BattleEntry> parse_battle(std::string_view raw_replay_json){
     const ojson data = ojson::parse(raw_replay_json, nullptr, false);
-    if (data.is_discarded() || !data.contains("log") || !data["log"].is_string()) return false;
+    if (data.is_discarded()) return std::unexpected(Error{ErrorCode::Parse, "invalid JSON"});
+    if(!data.contains("log") || !data["log"].is_string()) return std::unexpected(Error{ErrorCode::Format, "missing or non string 'log' field"});
 
-    out = BattleEntry{};
-    out.id     = data.value("id", "");
-    out.format = data.value("format", "");
+    BattleEntry out;
+    out.id = string_field(data, "id");
+    out.format = string_field(data, "format");
 
     std::map<std::string, size_t> slot;
     std::map<std::string, std::string> display;
@@ -198,7 +207,9 @@ bool parse_battle(const std::string& raw_replay_json, BattleEntry& out){
         else if (type == "win") out.winner = field(parts, 2);
     }
 
-    return !out.team1.empty() && !out.team2.empty();
+    if (out.team1.empty() || out.team2.empty()) return std::unexpected(Error{ErrorCode::Format, "no teams found in replay"});
+
+    return out;
 }
 
 namespace{
@@ -257,17 +268,19 @@ namespace{
 
 } 
 
-int run_battle_parser(){
+Result<void> run_battle_parser(){
     const fs::path dir = "data/replays";
-    if (!fs::is_directory(dir)) {
-        std::cerr << "No " << dir << " folder. Run the showdown scraper first.\n";
-        return 1;
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) {
+        return std::unexpected(Error{ErrorCode::Io, dir.string() + " is not a folder. Run the showdown scraper first."});
     }
 
     std::vector<fs::path> files;
-    for (const auto& entry : fs::directory_iterator(dir)){
-        if (entry.path().extension() == ".json") files.push_back(entry.path());
+    fs::directory_iterator it(dir, ec);
+    for (const fs::directory_iterator end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() == ".json") files.push_back(it->path());
     }
+    if (ec) return std::unexpected(Error{ErrorCode::Io, "cannot list " + dir.string() + ": " + ec.message()});
     std::sort(files.begin(), files.end());
 
     std::vector<BattleEntry> battles;
@@ -275,30 +288,40 @@ int run_battle_parser(){
 
     for (const auto& path : files) {
         std::ifstream in(path);
-        std::stringstream buf;
-        buf << in.rdbuf();
-
-        BattleEntry b;
-        if (!parse_battle(buf.str(), b)){
-            std::cerr << "Could not parse " << path.filename() << '\n';
+        if (!in) {
+            std::cerr << path.filename() << ": cannot open\n";
             failed++;
             continue;
         }
-        battles.push_back(std::move(b));
+        std::stringstream buf;
+        buf << in.rdbuf();
+
+        auto b = parse_battle(buf.str());
+        if (!b) {
+            std::cerr << path.filename() << ": " << b.error().message << '\n';
+            failed++;
+            continue;
+        }
+        battles.push_back(std::move(*b));
     }
 
-    std::ofstream out("data/battles.json");
-    if (!out) {
-        std::cerr << "Could not open data/battles.json\n";
-        return 1;
+    // All-or-nothing: if every replay failed, don't clobber a good battles.json with "[]".
+    if (battles.empty() && !files.empty()) {
+        return std::unexpected(Error{ErrorCode::Format, "none of the " + std::to_string(files.size()) + " replays could be parsed"});
     }
+
+    const std::string out_path = "data/battles.json";
+    std::ofstream out(out_path);
+    if (!out) return std::unexpected(Error{ErrorCode::Io, "cannot open " + out_path});
 
     out << "[\n";
     for (size_t i = 0; i < battles.size(); i++) {
         out << battle_to_text(battles[i]) << (i + 1 < battles.size() ? ",\n" : "\n");
     }
     out << "]\n";
+    out.flush();
+    if (!out) return std::unexpected(Error{ErrorCode::Io, "write failed: " + out_path});
 
-    std::cout << "Parsed " << battles.size() << " battles (" << failed << " failed) -> data/battles.json\n";
-    return 0;
+    std::cout << "Parsed " << battles.size() << " battles (" << failed << " failed) -> " << out_path << '\n';
+    return {};
 }

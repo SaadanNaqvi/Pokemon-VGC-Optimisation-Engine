@@ -1,5 +1,10 @@
 #pragma once
 
-#include "common/types.hpp"
+#include <string>
+#include <vector>
 
-std::vector<BattleEntry> load_battles(const std::string& path = "data/battles.json");
+#include "common/types.hpp"
+#include "common/error_handler.hpp"
+
+[[nodiscard]]
+Result<std::vector<BattleEntry>> load_battles(const std::string& path = "data/battles.json");

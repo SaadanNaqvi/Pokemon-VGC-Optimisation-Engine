@@ -1,11 +1,9 @@
+#include <fstream>
+
 #include "common/battle_loader.hpp"
 #include "common/util.hpp"
 
-#include <fstream>
-#include <stdexcept>
-
 namespace{
-
     template <typename T>
     T get_or(const ojson& j, const char* key, T fallback){
         const auto it = j.find(key);
@@ -81,17 +79,22 @@ namespace{
 
 }
 
-std::vector<BattleEntry> load_battles(const std::string& path) {
+Result<std::vector<BattleEntry>> load_battles(const std::string& path) {
     std::ifstream file(path);
-    if (!file) throw std::runtime_error("Could not open " + path + " (run `data_acq parse` first)");
+    if (!file) return std::unexpected(Error{ErrorCode::Io, "cannot open " + path + " (run `data_acq parse` first)"});
 
     const ojson data = ojson::parse(file, nullptr, false);
-    if (data.is_discarded() || !data.is_array()){
-        throw std::runtime_error(path + " is not a JSON array of battles");
+    if (data.is_discarded() || !data.is_array()) {
+        return std::unexpected(Error{ErrorCode::Format, path + " is not a JSON array of battles"});
     }
 
     std::vector<BattleEntry> battles;
     battles.reserve(data.size());
-    for (const auto& b : data) battles.push_back(battle_from_json(b));
+    try {
+        // get<T>() throws if a field exists with the wrong type
+        for (const auto& b : data) battles.push_back(battle_from_json(b));
+    } catch (const ojson::exception& e) {
+        return std::unexpected(Error{ErrorCode::Format, path + ": " + e.what()});
+    }
     return battles;
 }

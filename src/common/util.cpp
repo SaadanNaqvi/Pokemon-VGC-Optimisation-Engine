@@ -1,15 +1,19 @@
 #include "common/util.hpp"
 
 #include <fstream>
-#include <sstream>
 
-std::vector<std::string> split(const std::string& str, char delimiter){
+std::vector<std::string> split(std::string_view str, char delimiter){
+    // Same behaviour as std::getline: no trailing empty token, "" -> no tokens.
     std::vector<std::string> result;
-    std::stringstream ss(str);
-    std::string token;
 
-    while (std::getline(ss, token, delimiter)) {
-        result.push_back(token);
+    for (size_t start = 0; start < str.size();) {
+        const size_t end = str.find(delimiter, start);
+        if (end == std::string_view::npos) {
+            result.emplace_back(str.substr(start));
+            break;
+        }
+        result.emplace_back(str.substr(start, end - start));
+        start = end + 1;
     }
 
     return result;
@@ -27,10 +31,11 @@ std::string dump_lines(const ojson& array, int indent){
     return out;
 }
 
-bool write_json_lines(const std::string& path, const ojson& array){
+Result<void> write_json_lines(const std::string& path, const ojson& array){
     std::ofstream file(path);
-    if (!file) return false;
+    if (!file) return std::unexpected(Error{ErrorCode::Io, "cannot open "+ path});
 
     file << "[\n" << dump_lines(array, 2) << "]\n";
-    return static_cast<bool>(file);
+    if(!file) return std::unexpected(Error{ErrorCode::Io, "write failed: "+path});
+    return {};
 }
