@@ -113,3 +113,34 @@ TEST(BattleEntryMega, MatchesTheRealReplay){
     EXPECT_TRUE(b->mega_evolved(Side::P1, b->team1[0]));
     EXPECT_FALSE(b->mega_evolved(Side::P1, b->team1[1]));
 }
+
+TEST(BattleEntryCluster, SinglesAreTheirOwnCluster){
+    BattleEntry b = make_battle("Ash");
+    b.id = "game-1";
+    EXPECT_EQ(b.cluster_id(), "game-1");
+    EXPECT_EQ(b.cluster_id(Side::P1), "game-1:p1");
+    EXPECT_EQ(b.cluster_id(Side::P2), "game-1:p2");
+}
+
+TEST(BattleEntryCluster, SeriesGamesShareOneCluster){
+    BattleEntry g1 = make_battle("Ash");
+    g1.id = "g1";
+    g1.series_id = "series-9";
+    BattleEntry g2 = g1;
+    g2.id = "g2";
+
+    EXPECT_EQ(g1.cluster_id(), "series-9");
+    EXPECT_EQ(g1.cluster_id(), g2.cluster_id());
+    EXPECT_EQ(g1.cluster_id(Side::P1), g2.cluster_id(Side::P1));
+    EXPECT_NE(g1.cluster_id(Side::P1), g1.cluster_id(Side::P2));
+}
+
+TEST(BattleEntryCluster, APlayerKeepsTheirClusterWhenSidesSwap){
+    BattleEntry g1 = make_battle("Ash");
+    g1.series_id = "series-9";
+    BattleEntry g2 = g1;
+    std::swap(g2.player1, g2.player2);
+
+    EXPECT_EQ(g1.cluster_id(Side::P1), g2.cluster_id(Side::P2));
+    EXPECT_EQ(g1.cluster_id(Side::P2), g2.cluster_id(Side::P1));
+}

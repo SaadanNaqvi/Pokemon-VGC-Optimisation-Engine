@@ -28,6 +28,7 @@ namespace{
         b.id = json_or<std::string>(j, "id", "");
         b.format = json_or<std::string>(j, "format", "");
         b.game_number = json_or<int>(j, "game", 0);
+        b.series_id = json_or<std::string>(j, "series", "");
         b.turns = json_or<int>(j, "turns", 0);
         b.winner = json_or<std::string>(j, "winner", "");
 

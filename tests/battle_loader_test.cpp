@@ -57,7 +57,7 @@ TEST_F(BattleLoader, EmptyArrayIsFine){
 
 TEST_F(BattleLoader, ReadsAFullBattle){
     const auto r = load_battles(write("one.json", R"([{
-        "id": "x", "format": "f", "game": 2, "turns": 3, "winner": "Ash",
+        "id": "x", "format": "f", "game": 2, "series": "s-1", "turns": 3, "winner": "Ash",
         "players": {"p1": {"name": "Ash", "rating": 1500}, "p2": {"name": "Gary", "rating": null}},
         "team_sheets": {"p1": true, "p2": false},
         "teams": {"p1": [{"species": "Garchomp", "moves": ["Earthquake"], "brought": true, "lead": true}], "p2": []},
@@ -69,6 +69,7 @@ TEST_F(BattleLoader, ReadsAFullBattle){
     const BattleEntry& b = (*r)[0];
     EXPECT_EQ(b.id, "x");
     EXPECT_EQ(b.game_number, 2);
+    EXPECT_EQ(b.series_id, "s-1");
     EXPECT_EQ(b.turns, 3);
     EXPECT_EQ(b.winner, "Ash");
     EXPECT_EQ(b.player1, "Ash");
@@ -84,4 +85,10 @@ TEST_F(BattleLoader, ReadsAFullBattle){
     EXPECT_TRUE(b.team2.empty());
     ASSERT_EQ(b.events.size(), 1u);
     EXPECT_EQ(b.events[0].target, "Rotom");
+}
+
+TEST_F(BattleLoader, OlderFilesWithoutASeriesStillLoad){
+    const auto r = load_battles(write("old.json", R"([{"id": "x", "game": 1}])"));
+    ASSERT_TRUE(r);
+    EXPECT_TRUE((*r)[0].series_id.empty());
 }

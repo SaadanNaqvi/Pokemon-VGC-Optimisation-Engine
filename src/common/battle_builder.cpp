@@ -91,6 +91,13 @@ void BattleBuilder::on_uhtml(const LogLine& l){
     if (l.field(2) != "bestof") return;
     const size_t p = l.raw().find("Game ");
     out_.game_number = p == std::string_view::npos ? 0 : to_int(l.raw().substr(p + 5));
+
+    constexpr std::string_view kHref = "href=\"/";
+    const size_t h = l.raw().find(kHref);
+    if (h == std::string_view::npos) return;
+    const size_t start = h + kHref.size();
+    const size_t end = l.raw().find('"', start);
+    if (end != std::string_view::npos) out_.series_id = std::string(l.raw().substr(start, end - start));
 }
 
 void BattleBuilder::on_player(const LogLine& l){

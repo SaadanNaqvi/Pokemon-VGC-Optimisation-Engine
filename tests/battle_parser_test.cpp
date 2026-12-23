@@ -59,6 +59,7 @@ TEST(RealReplay, Bo3WithOpenTeamSheets){
     EXPECT_EQ(b.id, "gen9championsvgc2026regmdbo3-2732745572");
     EXPECT_EQ(b.format, "[Gen 9 Champions] VGC 2026 Reg M-D (Bo3)");
     EXPECT_EQ(b.game_number, 1);
+    EXPECT_EQ(b.series_id, "game-bestof3-gen9championsvgc2026regmdbo3-2732745571");
     EXPECT_EQ(b.turns, 4);
     EXPECT_EQ(b.winner, "jakonite_");
     EXPECT_EQ(b.player1, "Mcohen1702");
@@ -123,6 +124,7 @@ TEST(RealReplay, LadderWithoutSheetsUsesTeamPreview){
     EXPECT_EQ(b.id, "gen9championsvgc2026regmd-2732756521");
     EXPECT_EQ(b.format, "[Gen 9 Champions] VGC 2026 Reg M-D");
     EXPECT_EQ(b.game_number, 0);
+    EXPECT_TRUE(b.series_id.empty());
     EXPECT_EQ(b.turns, 4);
     EXPECT_EQ(b.winner, "rnady-bot");
     EXPECT_EQ(b.rating1, 1647);
@@ -199,6 +201,18 @@ TEST(ParseBattleLog, TurnsIsTheHighestTurnSeen){
 TEST(ParseBattleLog, GameNumberComesFromTheBestOfBanner){
     const BattleEntry b = parse_log("|uhtml|bestof|<h2><strong>Game 2</strong> of <a href=\"/x\">a best-of-3</a></h2>\n" + kPreview + kOpening);
     EXPECT_EQ(b.game_number, 2);
+}
+
+TEST(ParseBattleLog, SeriesIdComesFromTheBestOfLink){
+    const BattleEntry b = parse_log("|uhtml|bestof|<h2><strong>Game 3</strong> of <a href=\"/game-bestof3-fmt-77\">a best-of-3</a></h2>\n" + kPreview + kOpening);
+    EXPECT_EQ(b.game_number, 3);
+    EXPECT_EQ(b.series_id, "game-bestof3-fmt-77");
+}
+
+TEST(ParseBattleLog, BannerWithoutALinkLeavesTheSeriesEmpty){
+    const BattleEntry b = parse_log("|uhtml|bestof|<h2><strong>Game 2</strong> of 3</h2>\n" + kPreview + kOpening);
+    EXPECT_EQ(b.game_number, 2);
+    EXPECT_TRUE(b.series_id.empty());
 }
 
 TEST(ParseBattleLog, OnlyOpeningSwitchesAreLeads){

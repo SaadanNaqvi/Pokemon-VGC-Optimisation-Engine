@@ -36,6 +36,7 @@ namespace{
         o << "    \"id\": " << ojson(b.id).dump() << ",\n";
         o << "    \"format\": " << ojson(b.format).dump() << ",\n";
         o << "    \"game\": " << b.game_number << ",\n";
+        o << "    \"series\": " << ojson(b.series_id).dump() << ",\n";
         o << "    \"turns\": " << b.turns << ",\n";
         o << "    \"winner\": " << ojson(b.winner).dump() << ",\n";
         o << "    \"winner_side\": " << (side ? ojson(std::string(side_name(*side))) : ojson(nullptr)).dump() << ",\n";

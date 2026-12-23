@@ -43,6 +43,7 @@ struct BattleEntry {
     std::string id;
     std::string format;
     int game_number = 0;   
+    std::string series_id; // the Bo3 series this game belongs to; empty outside Bo3
     int turns = 0;
 
     std::string player1;
@@ -83,6 +84,16 @@ struct BattleEntry {
 
     [[nodiscard]]
     bool won(Side s) const { return winner_side() == s; }
+
+    // Games that are not independent share a cluster: a Bo3 series, otherwise the game itself.
+    [[nodiscard]]
+    std::string cluster_id() const{ return series_id.empty() ? id : series_id; }
+
+    // One player's side of a cluster. A player keeps their team across a series even when sides swap.
+    [[nodiscard]]
+    std::string cluster_id(Side s) const{
+        return series_id.empty() ? id + ":" + std::string(side_name(s)) : series_id + ":" + player(s);
+    }
 
     // true if `mon` (a member of team(s)) mega evolved at any point in this battle
     [[nodiscard]]

@@ -2,6 +2,7 @@
 #include <charconv>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string_view>
 
 #include "analysis/usage.hpp"
@@ -33,11 +34,11 @@ namespace{
         });
         if (top > 0 && rows.size() > top) rows.resize(top);
 
-        std::cout << std::left << std::setw(26) << "pokemon" << std::right << std::setw(8) << "team%" << std::setw(8) << "used%" << std::setw(8) << "lead%" << std::setw(8) << "mega%" << std::setw(8) << "win%" << std::setw(8) << "n" << '\n';
+        std::cout << std::left << std::setw(26) << "pokemon" << std::right << std::setw(8) << "team%" << std::setw(8) << "used%" << std::setw(8) << "lead%" << std::setw(8) << "mega%" << std::setw(8) << "win%" << std::setw(8) << "lo" << std::setw(8) << "hi" << std::setw(8) << "n" << '\n';
 
         std::cout << std::fixed << std::setprecision(1);
         for (const auto& [name, u] : rows){
-            std::cout << std::left << std::setw(26) << name << std::right << std::setw(8) << percent(u.in_team, sides) << std::setw(8) << percent(u.used, sides) << std::setw(8) << percent(u.lead, sides) << std::setw(8) << percent(u.mega_used, static_cast<size_t>(u.used)) << std::setw(8) << 100.0 * u.win_rate() << std::setw(8) << u.used << '\n';
+            std::cout << std::left << std::setw(26) << name << std::right << std::setw(8) << percent(u.in_team, sides) << std::setw(8) << percent(u.used, sides) << std::setw(8) << percent(u.lead, sides) << std::setw(8) << percent(u.mega_used, static_cast<size_t>(u.used)) << std::setw(8) << 100.0 * u.win_rate() << std::setw(8) << 100.0 * u.win_interval().low << std::setw(8) << 100.0 * u.win_interval().high << std::setw(8) << u.used << '\n';
         }
     }
 
@@ -69,13 +70,20 @@ namespace{
             std::cout << std::left << std::setw(kLabel) << short_name(row, kLabel - 1) << std::right;
             for (const auto& [col, col_used] : order){
                 const MatchupStats* cell = find_matchup(matchups, row, col);
-                if (!cell || cell->games < kMinGames) std::cout << std::setw(kCell) << "-";
-                else std::cout << std::setw(kCell) << 100.0 * cell->win_rate();
+                if (!cell || cell->games < kMinGames){
+                    std::cout << std::setw(kCell) << "-";
+                    continue;
+                }
+                std::ostringstream text;
+                text << std::fixed << std::setprecision(1) << 100.0 * cell->win_rate();
+                if (!cell->win_interval().contains(0.5)) text << '*';
+                std::cout << std::setw(kCell) << text.str();
             }
             std::cout << '\n';
         }
 
-        std::cout << "\nwin% of the row Pokemon vs the column Pokemon (both brought, games with a winner)." << "\n'-' = fewer than " << kMinGames << " games. The diagonal is a mirror match, so it is always 50.0.\n";
+        std::cout << "\nwin% of the row Pokemon vs the column Pokemon (both brought, games with a winner)." << "\n'-' = fewer than " << kMinGames << " games. The diagonal is a mirror match, so it is always 50.0."
+                  << "\n* = the 95% interval excludes 50% (games from one series count as one).\n";
         std::cout.flags(flags);
         std::cout.precision(precision);
     }

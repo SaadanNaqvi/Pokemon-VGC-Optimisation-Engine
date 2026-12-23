@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "analysis/usage.hpp"
+#include "analysis/wilson.hpp"
 
 namespace{
     Pokemon member(const char* name, bool brought = false, bool lead = false){
@@ -10,7 +11,9 @@ namespace{
     }
 
     BattleEntry battle(const std::string& winner){
+        static int next = 0;
         BattleEntry b;
+        b.id = "b" + std::to_string(++next);
         b.player1 = "Ash";
         b.player2 = "Gary";
         b.winner = winner;
@@ -94,4 +97,56 @@ TEST(Usage, WinRateIsWinsOverGamesWithAResult){
     u.wins = 3;
     u.losses = 1;
     EXPECT_DOUBLE_EQ(u.win_rate(), 0.75);
+}
+
+TEST(UsageClusters, SeparateGamesAreSeparateUnits){
+    BattleEntry a = battle("Ash");
+    a.team1 = {member("Garchomp", true)};
+    BattleEntry b = battle("Ash");
+    b.team1 = {member("Garchomp", true)};
+
+    const UsageTable usage = compute_usage({a, b});
+    const UsageStats& g = usage.at("Garchomp");
+    EXPECT_EQ(g.wins, 2);
+    EXPECT_EQ(g.clusters, 2);
+    EXPECT_DOUBLE_EQ(g.win_interval().low, wilson_interval(2, 2).low);
+}
+
+TEST(UsageClusters, GamesOfOneSeriesCountAsOneUnit){
+    BattleEntry a = battle("Ash");
+    a.series_id = "series-1";
+    a.team1 = {member("Garchomp", true)};
+    BattleEntry b = battle("Ash");
+    b.series_id = "series-1";
+    b.team1 = {member("Garchomp", true)};
+
+    const UsageTable usage = compute_usage({a, b});
+    const UsageStats& g = usage.at("Garchomp");
+    EXPECT_EQ(g.wins, 2);
+    EXPECT_EQ(g.clusters, 1);
+    EXPECT_NEAR(g.win_interval().low, 0.206543, 1e-5);
+    EXPECT_LT(g.win_interval().low, wilson_interval(2, 2).low);
+}
+
+TEST(UsageClusters, SidesSwappingInASeriesStayWithTheSamePlayer){
+    BattleEntry a = battle("Ash");
+    a.series_id = "series-1";
+    a.team1 = {member("Garchomp", true)};
+    BattleEntry b = battle("Gary");
+    b.series_id = "series-1";
+    std::swap(b.player1, b.player2);
+    b.team2 = {member("Garchomp", true)};
+
+    const UsageTable usage = compute_usage({a, b});
+    const UsageStats& g = usage.at("Garchomp");
+    EXPECT_EQ(g.wins, 1);
+    EXPECT_EQ(g.losses, 1);
+    EXPECT_EQ(g.clusters, 1);
+}
+
+TEST(UsageClusters, GamesWithoutAWinnerAddNoClusters){
+    BattleEntry a = battle("");
+    a.team1 = {member("Garchomp", true)};
+    EXPECT_EQ(compute_usage({a}).at("Garchomp").clusters, 0);
+    EXPECT_EQ(compute_usage({a}).at("Garchomp").win_interval().high, 1.0);
 }

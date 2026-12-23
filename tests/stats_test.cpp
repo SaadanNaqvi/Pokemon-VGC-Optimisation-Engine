@@ -10,7 +10,9 @@ namespace{
     }
 
     BattleEntry battle(const std::string& winner, Team team1, Team team2){
+        static int next = 0;
         BattleEntry b;
+        b.id = "b" + std::to_string(++next);
         b.player1 = "Ash";
         b.player2 = "Gary";
         b.winner = winner;
@@ -108,4 +110,47 @@ TEST(Matchups, FindMatchupReturnsNullForUnknownPokemon){
 
 TEST(MatchupStats, WinRateIsZeroWithNoGames){
     EXPECT_EQ(MatchupStats{}.win_rate(), 0.0);
+}
+
+TEST(MatchupClusters, SeparateGamesAreSeparateUnits){
+    const auto m = compute_matchups({
+        battle("Ash", {member("Garchomp")}, {member("Rotom")}),
+        battle("Ash", {member("Garchomp")}, {member("Rotom")}),
+    });
+    EXPECT_EQ(find_matchup(m, "Garchomp", "Rotom")->clusters, 2);
+    EXPECT_EQ(find_matchup(m, "Rotom", "Garchomp")->clusters, 2);
+}
+
+TEST(MatchupClusters, GamesOfOneSeriesCountAsOneUnit){
+    BattleEntry a = battle("Ash", {member("Garchomp")}, {member("Rotom")});
+    a.series_id = "series-1";
+    BattleEntry b = battle("Gary", {member("Garchomp")}, {member("Rotom")});
+    b.series_id = "series-1";
+
+    const auto m = compute_matchups({a, b});
+    const MatchupStats* s = find_matchup(m, "Garchomp", "Rotom");
+    ASSERT_NE(s, nullptr);
+    EXPECT_EQ(s->games, 2);
+    EXPECT_EQ(s->clusters, 1);
+    EXPECT_NEAR(s->win_interval().low, 0.0, 1.0);
+    EXPECT_GT(s->win_interval().high - s->win_interval().low, 0.5);
+}
+
+TEST(MatchupClusters, MirrorGamesAreClusteredToo){
+    BattleEntry a = battle("Ash", {member("Garchomp")}, {member("Garchomp")});
+    a.series_id = "series-1";
+    BattleEntry b = battle("Gary", {member("Garchomp")}, {member("Garchomp")});
+    b.series_id = "series-1";
+
+    const auto m = compute_matchups({a, b});
+    const MatchupStats* s = find_matchup(m, "Garchomp", "Garchomp");
+    ASSERT_NE(s, nullptr);
+    EXPECT_EQ(s->games, 2);
+    EXPECT_EQ(s->clusters, 1);
+}
+
+TEST(MatchupStats, NoGamesGivesTheWholeRange){
+    const Interval i = MatchupStats{}.win_interval();
+    EXPECT_EQ(i.low, 0.0);
+    EXPECT_EQ(i.high, 1.0);
 }
