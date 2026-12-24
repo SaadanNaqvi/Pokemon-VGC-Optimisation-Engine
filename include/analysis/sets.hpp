@@ -1,0 +1,42 @@
+#pragma once
+
+#include <unordered_map>
+#include <string>
+#include <vector>
+#include <utility>
+
+#include "common/types.hpp"
+#include "analysis/wilson.hpp"
+
+using Counts = std::unordered_map<std::string, int>;
+using SetTable = std::unordered_map<std::string, SetStats>;
+
+struct BuildStats{
+    int sheets = 0;
+    int games = 0;
+    int wins = 0;
+    int clusters = 0;
+
+    [[nodiscard]]
+    double win_rate() const;
+    [[nodiscard]]
+    Interval win_interval() const;
+};
+
+struct SetStats{
+    int sheets = 0;
+    Counts items;
+    Counts abilities;
+    Counts natures;
+    Counts moves;
+    std::unordered_map<std::string, BuildStats> builds;
+};
+
+[[nodiscard]]
+SetTable compute_sets(const std::vector<BattleEntry>& battles);
+
+[[nodiscard]]
+std::string build_key(const Pokemon& p);
+
+[[nodiscard]]
+std::vector<std::pair<std::string, int>> top_counts(const Counts& c, std::size_t k);
