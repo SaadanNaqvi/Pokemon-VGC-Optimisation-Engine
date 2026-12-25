@@ -13,8 +13,8 @@ PairTable compute_pairs(const std::vector<BattleEntry>& battles){
     for (const BattleEntry& b : battles){
         for (Side s : {Side::P1, Side::P2}){
             const std::vector<const Pokemon*> brought = brought_members(b.team(s));
-            for (size_t i = 0; i < brought.size(); ++i){
-                for (size_t j = i + 1; j < brought.size(); ++j){
+            for (size_t i = 0; i < brought.size(); i++){
+                for (size_t j = i + 1; j < brought.size(); j++){
                     const std::string a = brought[i]->canonical_name(), c = brought[j]->canonical_name();
                     if (a == c) continue;
 

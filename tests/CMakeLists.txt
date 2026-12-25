@@ -8,6 +8,7 @@ add_executable(vgc_tests
     stats_test.cpp
     sets_test.cpp
     pairs_test.cpp
+    scorer_test.cpp
     wilson_test.cpp
     battle_text_test.cpp
     util_test.cpp

@@ -10,9 +10,10 @@
 #include "analysis/stats.hpp"
 #include "analysis/sets.hpp"
 #include "analysis/pairs.hpp"
+#include "analysis/scorer.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|sets|pairs [top_n]]";
+    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|sets|pairs [top_n] | score <pokemon>...]";
     constexpr int kMinGames = 20;
     constexpr int kMinBuildGames = 20;
     constexpr int kMinPairGames = 30;
@@ -155,15 +156,28 @@ namespace{
         std::cout << "\nPairs brought together on one team, with at least " << kMinPairGames << " games with a winner. Win% is the whole team's, not the pair's alone.\n";
     }
 
+    void print_score(const TeamScore& s, const TeamScorer& scorer){
+        std::cout << std::fixed << std::setprecision(3)
+                  << "total      " << s.total << '\n'
+                  << "matchup    " << s.matchup << "   (usage-weighted best answer vs the top " << scorer.meta().size() << ", lower bound)\n"
+                  << "coverage  -" << s.coverage_penalty << "   (" << s.uncovered.size() << " threats with no answer above " << static_cast<int>(100.0 * scorer.config().coverage_threshold + 0.5) << "%)\n"
+                  << "synergy   " << (s.synergy < 0 ? "" : "+") << s.synergy << "   (" << s.pairs_used << " pairs with enough games)\n";
+        if (!s.uncovered.empty()){
+            std::cout << "\nno answer to:";
+            for (const std::string& name : s.uncovered) std::cout << ' ' << name;
+            std::cout << '\n';
+        }
+    }
+
     [[nodiscard]]
     Result<void> run(int argc, char* argv[]){
         const std::string_view cmd = argc > 1 ? argv[1] : "usage";
-        if (cmd != "usage" && cmd != "matchups" && cmd != "sets" && cmd != "pairs"){
+        if (cmd != "usage" && cmd != "matchups" && cmd != "sets" && cmd != "pairs" && cmd != "score"){
             return std::unexpected(Error{ErrorCode::Parse, "unknown command '" + std::string(cmd) + "'. " + std::string(kUsage)});
         }
 
         size_t top = cmd == "usage" ? 20 : cmd == "sets" ? 15 : cmd == "pairs" ? 25 : 12;
-        if (argc > 2){
+        if (cmd != "score" && argc > 2){
             const auto n = parse_count(argv[2]);
             if (!n) return std::unexpected(n.error());
             top = *n;
@@ -174,6 +188,25 @@ namespace{
 
         if (cmd == "sets"){
             print_sets(compute_sets(*battles), top);
+            return {};
+        }
+
+        if (cmd == "score"){
+            std::vector<std::string> team;
+            for (int i = 2; i < argc; i++) team.emplace_back(argv[i]);
+            if (team.empty()) return std::unexpected(Error{ErrorCode::Parse, "score needs at least one Pokemon. " + std::string(kUsage)});
+
+            const UsageTable usage = compute_usage(*battles);
+            for (size_t i = 0; i < team.size(); i++){
+                if (!usage.contains(team[i])) return std::unexpected(Error{ErrorCode::Parse, "unknown pokemon '" + team[i] + "' (names are case sensitive, e.g. Rillaboom)"});
+                if (std::find(team.begin(), team.begin() + static_cast<std::ptrdiff_t>(i), team[i]) != team.begin() + static_cast<std::ptrdiff_t>(i)){
+                    return std::unexpected(Error{ErrorCode::Parse, "duplicate pokemon '" + team[i] + "'"});
+                }
+            }
+            const MatchupTable matchups = compute_matchups(*battles);
+            const PairTable pairs = compute_pairs(*battles);
+            const TeamScorer scorer(matchups, usage, pairs);
+            print_score(scorer.score(team), scorer);
             return {};
         }
 
