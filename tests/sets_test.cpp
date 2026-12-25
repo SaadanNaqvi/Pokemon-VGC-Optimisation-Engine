@@ -131,3 +131,16 @@ TEST(ComputeSets, CosmeticFormsShareAKey){
     a.team1 = {built("Vivillon-Pokeball", "Focus Sash", {"Hurricane"}), built("Vivillon", "Focus Sash", {"Hurricane"})};
     EXPECT_EQ(compute_sets({a}).at("Vivillon").sheets, 2);
 }
+
+TEST(BestBuild, PicksHighestLowerBoundAboveMinGames){
+    SetStats s;
+    s.builds["lucky"] = BuildStats{3, 3, 3, 3};
+    s.builds["solid"] = BuildStats{200, 200, 130, 200};
+    s.builds["meh"] = BuildStats{200, 200, 90, 200};
+
+    const BuildEntry* best = best_build(s, 20);
+    ASSERT_NE(best, nullptr);
+    EXPECT_EQ(best->first, "solid");
+    EXPECT_EQ(best_build(s, 1000), nullptr);
+    EXPECT_EQ(best_build(SetStats{}, 1), nullptr);
+}

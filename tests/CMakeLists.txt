@@ -7,6 +7,7 @@ add_executable(vgc_tests
     usage_test.cpp
     stats_test.cpp
     sets_test.cpp
+    pairs_test.cpp
     wilson_test.cpp
     battle_text_test.cpp
     util_test.cpp

@@ -9,10 +9,13 @@
 #include "common/battle_loader.hpp"
 #include "analysis/stats.hpp"
 #include "analysis/sets.hpp"
+#include "analysis/pairs.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|sets [top_n]]";
+    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|sets|pairs [top_n]]";
     constexpr int kMinGames = 20;
+    constexpr int kMinBuildGames = 20;
+    constexpr int kMinPairGames = 30;
 
     [[nodiscard]]
     Result<size_t> parse_count(std::string_view text){
@@ -98,6 +101,16 @@ namespace{
         return out;
     }
 
+    void print_build(const char* label, const BuildEntry* build){
+        if (!build){
+            std::cout << "  " << label << ": none with " << kMinBuildGames << "+ games\n";
+            return;
+        }
+        const Interval i = build->second.win_interval();
+        std::cout << "  " << label << ": " << build->first << "\n      " << build->second.sheets << " sheets, " << build->second.games << " games, win "
+                  << std::fixed << std::setprecision(1) << 100.0 * build->second.win_rate() << "% [" << 100.0 * i.low << "-" << 100.0 * i.high << "]\n";
+    }
+
     void print_sets(const SetTable& sets, size_t top){
         std::vector<std::pair<std::string, const SetStats*>> rows;
         for (const auto& [name, stats] : sets) rows.emplace_back(name, &stats);
@@ -113,27 +126,43 @@ namespace{
                       << "  natures:   " << join_top(stats->natures, 2, stats->sheets) << '\n'
                       << "  moves:     " << join_top(stats->moves, 6, stats->sheets) << '\n';
 
-            const std::pair<const std::string, BuildStats>* best = nullptr;
-            for (const auto& entry : stats->builds){
-                if (!best || entry.second.sheets > best->second.sheets || (entry.second.sheets == best->second.sheets && entry.first < best->first)) best = &entry;
+            const BuildEntry* common = nullptr;
+            for (const BuildEntry& entry : stats->builds){
+                if (!common || entry.second.sheets > common->second.sheets || (entry.second.sheets == common->second.sheets && entry.first < common->first)) common = &entry;
             }
-            if (best){
-                const Interval i = best->second.win_interval();
-                std::cout << "  top build: " << best->first << "\n             " << best->second.sheets << " sheets, " << best->second.games << " games, win "
-                          << std::fixed << std::setprecision(1) << 100.0 * best->second.win_rate() << "% [" << 100.0 * i.low << "-" << 100.0 * i.high << "]\n";
-            }
+            print_build("most common", common);
+            print_build("best", best_build(*stats, kMinBuildGames));
             std::cout << '\n';
         }
+    }
+
+    void print_pairs(const PairTable& pairs, size_t top){
+        std::vector<std::pair<std::string, const PairStats*>> rows;
+        for (const auto& [key, p] : pairs){
+            if (p.wins + p.losses >= kMinPairGames) rows.emplace_back(key, &p);
+        }
+        std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b){
+            return a.second->together != b.second->together ? a.second->together > b.second->together : a.first < b.first;
+        });
+        if (top > 0 && rows.size() > top) rows.resize(top);
+
+        std::cout << std::left << std::setw(44) << "pair" << std::right << std::setw(8) << "games" << std::setw(8) << "lead%" << std::setw(8) << "win%" << std::setw(8) << "lo" << std::setw(8) << "hi" << '\n'
+                  << std::fixed << std::setprecision(1);
+        for (const auto& [key, p] : rows){
+            const Interval i = p->win_interval();
+            std::cout << std::left << std::setw(44) << key << std::right << std::setw(8) << p->together << std::setw(8) << percent(p->lead, static_cast<size_t>(p->together)) << std::setw(8) << 100.0 * p->win_rate() << std::setw(8) << 100.0 * i.low << std::setw(8) << 100.0 * i.high << '\n';
+        }
+        std::cout << "\nPairs brought together on one team, with at least " << kMinPairGames << " games with a winner. Win% is the whole team's, not the pair's alone.\n";
     }
 
     [[nodiscard]]
     Result<void> run(int argc, char* argv[]){
         const std::string_view cmd = argc > 1 ? argv[1] : "usage";
-        if (cmd != "usage" && cmd != "matchups" && cmd != "sets"){
+        if (cmd != "usage" && cmd != "matchups" && cmd != "sets" && cmd != "pairs"){
             return std::unexpected(Error{ErrorCode::Parse, "unknown command '" + std::string(cmd) + "'. " + std::string(kUsage)});
         }
 
-        size_t top = cmd == "usage" ? 20 : cmd == "sets" ? 15 : 12;
+        size_t top = cmd == "usage" ? 20 : cmd == "sets" ? 15 : cmd == "pairs" ? 25 : 12;
         if (argc > 2){
             const auto n = parse_count(argv[2]);
             if (!n) return std::unexpected(n.error());
@@ -145,6 +174,11 @@ namespace{
 
         if (cmd == "sets"){
             print_sets(compute_sets(*battles), top);
+            return {};
+        }
+
+        if (cmd == "pairs"){
+            print_pairs(compute_pairs(*battles), top);
             return {};
         }
 

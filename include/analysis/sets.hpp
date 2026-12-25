@@ -44,3 +44,9 @@ std::string build_key(const Pokemon& p);
 
 [[nodiscard]]
 std::vector<std::pair<std::string, int>> top_counts(const Counts& c, std::size_t k);
+
+using BuildEntry = std::pair<const std::string, BuildStats>;
+
+// Highest win interval lower bound among builds with at least min_games games; nullptr if none.
+[[nodiscard]]
+const BuildEntry* best_build(const SetStats& stats, int min_games);

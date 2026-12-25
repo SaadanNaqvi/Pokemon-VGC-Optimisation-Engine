@@ -40,6 +40,20 @@ std::vector<std::pair<std::string, int>> top_counts(const Counts& c, std::size_t
     return rows;
 }
 
+const BuildEntry* best_build(const SetStats& stats, int min_games){
+    const BuildEntry* best = nullptr;
+    for (const BuildEntry& entry : stats.builds){
+        if (entry.second.games < min_games) continue;
+        if (!best){
+            best = &entry;
+            continue;
+        }
+        const double lo = entry.second.win_interval().low, best_lo = best->second.win_interval().low;
+        if (lo > best_lo || (lo == best_lo && entry.first < best->first)) best = &entry;
+    }
+    return best;
+}
+
 SetTable compute_sets(const std::vector<BattleEntry>& battles){
     SetTable table;
     std::unordered_map<std::string, std::unordered_set<std::string>> units;
