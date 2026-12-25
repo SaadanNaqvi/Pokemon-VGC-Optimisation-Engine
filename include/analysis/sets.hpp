@@ -1,16 +1,18 @@
 #pragma once
 
-#include <unordered_map>
+#include <cstddef>
 #include <string>
-#include <vector>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
-#include "common/types.hpp"
 #include "analysis/wilson.hpp"
+#include "common/types.hpp"
 
 using Counts = std::unordered_map<std::string, int>;
-using SetTable = std::unordered_map<std::string, SetStats>;
 
+// sheets = times this build appeared on a team sheet; games = times it was brought in a game
+// with a winner; clusters = independent units behind games (a Bo3 series per player, else each game).
 struct BuildStats{
     int sheets = 0;
     int games = 0;
@@ -31,6 +33,8 @@ struct SetStats{
     Counts moves;
     std::unordered_map<std::string, BuildStats> builds;
 };
+
+using SetTable = std::unordered_map<std::string, SetStats>;
 
 [[nodiscard]]
 SetTable compute_sets(const std::vector<BattleEntry>& battles);

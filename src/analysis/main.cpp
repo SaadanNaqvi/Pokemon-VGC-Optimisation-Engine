@@ -8,9 +8,10 @@
 #include "analysis/usage.hpp"
 #include "common/battle_loader.hpp"
 #include "analysis/stats.hpp"
+#include "analysis/sets.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups [top_n]]";
+    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|sets [top_n]]";
     constexpr int kMinGames = 20;
 
     [[nodiscard]]
@@ -88,14 +89,51 @@ namespace{
         std::cout.precision(precision);
     }
 
+    std::string join_top(const Counts& counts, size_t k, int sheets){
+        std::string out;
+        for (const auto& [name, n] : top_counts(counts, k)){
+            if (!out.empty()) out += ", ";
+            out += name + " " + std::to_string(static_cast<int>(100.0 * n / sheets + 0.5)) + "%";
+        }
+        return out;
+    }
+
+    void print_sets(const SetTable& sets, size_t top){
+        std::vector<std::pair<std::string, const SetStats*>> rows;
+        for (const auto& [name, stats] : sets) rows.emplace_back(name, &stats);
+        std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b){
+            return a.second->sheets != b.second->sheets ? a.second->sheets > b.second->sheets : a.first < b.first;
+        });
+        if (top > 0 && rows.size() > top) rows.resize(top);
+
+        for (const auto& [name, stats] : rows){
+            std::cout << name << "  (" << stats->sheets << " sheets)\n"
+                      << "  items:     " << join_top(stats->items, 3, stats->sheets) << '\n'
+                      << "  abilities: " << join_top(stats->abilities, 2, stats->sheets) << '\n'
+                      << "  natures:   " << join_top(stats->natures, 2, stats->sheets) << '\n'
+                      << "  moves:     " << join_top(stats->moves, 6, stats->sheets) << '\n';
+
+            const std::pair<const std::string, BuildStats>* best = nullptr;
+            for (const auto& entry : stats->builds){
+                if (!best || entry.second.sheets > best->second.sheets || (entry.second.sheets == best->second.sheets && entry.first < best->first)) best = &entry;
+            }
+            if (best){
+                const Interval i = best->second.win_interval();
+                std::cout << "  top build: " << best->first << "\n             " << best->second.sheets << " sheets, " << best->second.games << " games, win "
+                          << std::fixed << std::setprecision(1) << 100.0 * best->second.win_rate() << "% [" << 100.0 * i.low << "-" << 100.0 * i.high << "]\n";
+            }
+            std::cout << '\n';
+        }
+    }
+
     [[nodiscard]]
     Result<void> run(int argc, char* argv[]){
         const std::string_view cmd = argc > 1 ? argv[1] : "usage";
-        if (cmd != "usage" && cmd != "matchups"){
+        if (cmd != "usage" && cmd != "matchups" && cmd != "sets"){
             return std::unexpected(Error{ErrorCode::Parse, "unknown command '" + std::string(cmd) + "'. " + std::string(kUsage)});
         }
 
-        size_t top = cmd == "usage" ? 20 : 12;
+        size_t top = cmd == "usage" ? 20 : cmd == "sets" ? 15 : 12;
         if (argc > 2){
             const auto n = parse_count(argv[2]);
             if (!n) return std::unexpected(n.error());
@@ -104,6 +142,11 @@ namespace{
 
         const auto battles = load_battles();
         if (!battles) return std::unexpected(battles.error());
+
+        if (cmd == "sets"){
+            print_sets(compute_sets(*battles), top);
+            return {};
+        }
 
         const UsageTable usage = compute_usage(*battles);
         if (cmd == "usage") print_usage(usage, battles->size() * 2, top);
