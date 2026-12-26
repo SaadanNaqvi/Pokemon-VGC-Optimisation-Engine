@@ -1,6 +1,21 @@
 # Pokemon-VGC-Optimisation-Engine
 C++ engine for competitive Pokémon VGC team optimisation!
 
+<p align="center">
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-8b5cf6"></a>
+  <img alt="language" src="https://img.shields.io/badge/C%2B%2B-23-6d3fd0?logo=cplusplus&logoColor=white">
+  <img alt="simulation" src="https://img.shields.io/badge/simulation-Node%2022-6d3fd0?logo=nodedotjs&logoColor=white">
+  <img alt="developed on" src="https://img.shields.io/badge/developed%20on-macOS-8b5cf6?logo=apple&logoColor=white">
+  <img alt="status" src="https://img.shields.io/badge/status-work%20in%20progress-6d3fd0">
+</p>
+<p align="center">
+  <img alt="build" src="https://img.shields.io/badge/build-CMake%20%7C%20Nix-8b5cf6?logo=cmake&logoColor=white">
+  <img alt="tests" src="https://img.shields.io/badge/tests-GoogleTest-6d3fd0">
+  <img alt="format" src="https://img.shields.io/badge/format-VGC%202026%20Reg%20M--D-8b5cf6">
+  <img alt="battles" src="https://img.shields.io/badge/battles-Pok%C3%A9mon%20Showdown%20engine-6d3fd0">
+  <img alt="data" src="https://img.shields.io/badge/data-Showdown%20replays-8b5cf6">
+</p>
+
 
 Build: cmake -S . -B build (Need to do once)
 
