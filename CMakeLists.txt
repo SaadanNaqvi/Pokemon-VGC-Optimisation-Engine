@@ -71,6 +71,26 @@ add_executable(vgc_analysis
 target_link_libraries(vgc_analysis PRIVATE vgc_analysis_lib)
 
 
+# Simulation: Showdown runs as a child process, everything that decides moves is C++
+add_library(vgc_sim_lib STATIC
+    src/sim/build.cpp
+    src/sim/dex.cpp
+    src/sim/mon.cpp
+    src/sim/calc.cpp
+    src/sim/protocol.cpp
+    src/sim/engine_process.cpp
+    src/sim/random_player.cpp
+    src/sim/smart_player.cpp
+    src/sim/battle.cpp
+)
+target_include_directories(vgc_sim_lib PUBLIC include)
+target_link_libraries(vgc_sim_lib PUBLIC vgc_common)
+
+find_package(Threads REQUIRED)
+add_executable(vgc_sim src/sim/main.cpp)
+target_link_libraries(vgc_sim PRIVATE vgc_sim_lib vgc_analysis_lib Threads::Threads)
+
+
 # Tests
 option(VGC_BUILD_TESTS "Build unit tests" ON)
 if(VGC_BUILD_TESTS)
@@ -82,7 +102,7 @@ endif()
 # Compiler warnings
 option(VGC_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
-foreach(tgt vgc_engine vgc_common data_acq vgc_analysis_lib vgc_analysis)
+foreach(tgt vgc_engine vgc_common data_acq vgc_analysis_lib vgc_analysis vgc_sim_lib vgc_sim)
     target_compile_options(${tgt} PRIVATE
         -Wall -Wextra -Wpedantic
         -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wnull-dereference

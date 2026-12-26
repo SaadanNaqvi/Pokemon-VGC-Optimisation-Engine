@@ -50,7 +50,7 @@ Result<std::vector<BringChoice>> select_bring(const TeamScorer& scorer, const Us
         }
         for (size_t i = start; i < mine.size(); i++){
             pick[depth] = i;
-            self(self, i + 1, depth + 1);
+            self(self, i+1, depth+1);
         }
     };
     choose(choose, 0, 0);

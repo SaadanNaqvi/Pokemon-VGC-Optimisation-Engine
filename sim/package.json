@@ -2,12 +2,13 @@
   "name": "vgc-sim",
   "version": "0.1.0",
   "private": true,
-  "description": "Headless Pokemon Showdown battles for the VGC optimisation engine",
+  "description": "Pokemon Showdown engine and data dump for the C++ simulator in ../src/sim",
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "setup": "sh setup.sh",
-    "smoke": "node src/smoke.js",
-    "test": "node --test test/*.test.js"
+    "export-data": "node export_data.js"
   }
 }

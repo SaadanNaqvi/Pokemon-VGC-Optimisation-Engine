@@ -17,4 +17,6 @@ git fetch --quiet origin "$PS_COMMIT" 2>/dev/null || git fetch --quiet origin
 git checkout --quiet "$PS_COMMIT"
 npm install --no-audit --no-fund
 node build
+cd ../..
+node export_data.js
 echo "pokemon-showdown $PS_COMMIT built in sim/$DIR"

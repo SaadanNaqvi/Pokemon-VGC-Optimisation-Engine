@@ -31,3 +31,17 @@ Scraped 8583 replays metaday and their replays!
 ### Scorer:
 Scroing A Specific Pokemon:
 ![Scroing A Specific Pokemon](docs/img/scorer_result.png)
+
+## Phase 3: Simulation
+Battles run on Pokémon Showdown's own engine ([smogon/pokemon-showdown](https://github.com/smogon/pokemon-showdown), pinned in `sim/setup.sh`) as a child process. Everything that decides moves is C++ in `src/sim/`: the damage calculator, stat-point spreads, and the players.
+
+One-time setup (needs Node 22 and git; clones and builds the engine, then dumps its data to `sim/generated/dex.json`):
+
+    cd sim && npm run setup
+
+Play two teams against each other (each team is a JSON array of builds, see `sim/teams/`):
+
+    build/vgc_sim sim/teams/example_a.json sim/teams/example_b.json --games 100
+    build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --games 100 --b random
+
+Players are `smart` (expected damage, KO and Protect logic, Mega, Tailwind and Trick Room) or `random`. Seats alternate every game, and `--bring-a 0,1,2,3` fixes which four are brought.
