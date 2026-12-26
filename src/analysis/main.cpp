@@ -143,7 +143,7 @@ namespace{
     std::string describe_build(const std::string& key){
         std::vector<std::string> parts;
         size_t start = 0;
-        for (size_t i = 0; i <= key.size(); ++i){
+        for (size_t i = 0; i <= key.size(); i++){
             if (i == key.size() || key[i] == '|'){
                 parts.push_back(key.substr(start, i - start));
                 start = i + 1;
@@ -179,7 +179,7 @@ namespace{
 
         std::cout << std::right << std::setw(4) << "#" << std::setw(8) << "sheets" << std::setw(8) << "games" << std::setw(8) << "win%" << std::setw(8) << "lo" << std::setw(8) << "hi" << "  build (item / ability / nature / moves)\n"
                   << std::fixed << std::setprecision(1);
-        for (size_t i = 0; i < rows.size(); ++i){
+        for (size_t i = 0; i < rows.size(); i++){
             const BuildStats& b = rows[i]->second;
             const Interval iv = b.win_interval();
             std::cout << std::setw(4) << i + 1 << std::setw(8) << b.sheets << std::setw(8) << b.games;
@@ -224,7 +224,7 @@ namespace{
 
     void print_search(const std::vector<ScoredTeam>& teams, const SetTable& sets){
         std::cout << std::fixed << std::setprecision(3);
-        for (size_t i = 0; i < teams.size(); ++i){
+        for (size_t i = 0; i < teams.size(); i++){
             const ScoredTeam& t = teams[i];
             const std::vector<ChosenBuild> builds = assign_builds(sets, t.members, kMinTeamBuildGames);
 
@@ -277,7 +277,7 @@ namespace{
         }
         std::cout << "(50.0 also means a mirror or fewer than " << scorer.config().min_games << " games)\n\n" << std::setprecision(3);
 
-        for (size_t i = 0; i < choices.size(); ++i){
+        for (size_t i = 0; i < choices.size(); i++){
             const BringChoice& c = choices[i];
             std::cout << i + 1 << ". " << c.score.total << "  (matchup " << c.score.matchup << ", coverage -" << c.score.coverage_penalty << ", synergy " << (c.score.synergy < 0 ? "" : "+") << c.score.synergy << ")\n   ";
             for (const std::string& m : c.members) std::cout << m << "  ";
@@ -289,7 +289,7 @@ namespace{
             }
         }
         std::cout << "\nleads from the best bring (their Pokemon weighted by how often they lead):\n";
-        for (size_t i = 0; i < leads.size(); ++i){
+        for (size_t i = 0; i < leads.size(); i++){
             const BringChoice& l = leads[i];
             std::cout << i + 1 << ". " << l.members[0] << " + " << l.members[1] << "  " << l.score.total;
             if (i == 0){
@@ -337,7 +337,7 @@ namespace{
         if (cmd == "bring"){
             std::vector<std::string> mine, theirs;
             bool versus = false;
-            for (int i = 2; i < argc; ++i){
+            for (int i = 2; i < argc; i++){
                 if (std::string_view(argv[i]) == "vs"){
                     if (versus) return std::unexpected(Error{ErrorCode::Parse, "only one 'vs' is allowed. " + std::string(kUsage)});
                     versus = true;
@@ -363,7 +363,7 @@ namespace{
 
         if (cmd == "score" || cmd == "search"){
             std::vector<std::string> names;
-            for (int i = 2; i < argc; ++i) names.emplace_back(argv[i]);
+            for (int i = 2; i < argc; i++) names.emplace_back(argv[i]);
             if (cmd == "score" && names.empty()) return std::unexpected(Error{ErrorCode::Parse, "score needs at least one Pokemon. " + std::string(kUsage)});
 
             const UsageTable usage = compute_usage(*battles);
@@ -372,7 +372,7 @@ namespace{
             const TeamScorer scorer(matchups, usage, pairs);
 
             if (cmd == "score"){
-                for (size_t i = 0; i < names.size(); ++i){
+                for (size_t i = 0; i < names.size(); i++){
                     if (!usage.contains(names[i])) return std::unexpected(Error{ErrorCode::Parse, "unknown pokemon '" + names[i] + "' (names are case sensitive, e.g. Rillaboom)"});
                     if (std::find(names.begin(), names.begin() + static_cast<std::ptrdiff_t>(i), names[i]) != names.begin() + static_cast<std::ptrdiff_t>(i)){
                         return std::unexpected(Error{ErrorCode::Parse, "duplicate pokemon '" + names[i] + "'"});

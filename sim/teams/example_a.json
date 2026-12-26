@@ -1,0 +1,8 @@
+[
+  {"species": "Basculegion", "item": "lifeorb", "ability": "adaptability", "nature": "adamant", "moves": ["aquajet", "lastrespects", "protect", "wavecrash"]},
+  {"species": "Golisopod", "item": "golisopite", "ability": "emergencyexit", "nature": "adamant", "moves": ["ironhead", "leechlife", "protect", "suckerpunch"]},
+  {"species": "Archaludon", "item": "leftovers", "ability": "stamina", "nature": "calm", "moves": ["dragonpulse", "electroshot", "protect", "snarl"]},
+  {"species": "Chandelure", "item": "chandelurite", "ability": "flashfire", "nature": "modest", "moves": ["heatwave", "overheat", "protect", "shadowball"]},
+  {"species": "Pelipper", "item": "sitrusberry", "ability": "drizzle", "nature": "bold", "moves": ["hurricane", "tailwind", "weatherball", "wideguard"]},
+  {"species": "Indeedee-F", "item": "rockyhelmet", "ability": "psychicsurge", "nature": "bold", "moves": ["followme", "helpinghand", "protect", "psychic"]}
+]

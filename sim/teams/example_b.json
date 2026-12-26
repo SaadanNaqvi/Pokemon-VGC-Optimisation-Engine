@@ -1,0 +1,8 @@
+[
+  {"species": "Sneasler", "item": "whiteherb", "ability": "unburden", "nature": "adamant", "moves": ["closecombat", "fakeout", "gunkshot", "protect"]},
+  {"species": "Kingambit", "item": "blackglasses", "ability": "defiant", "nature": "adamant", "moves": ["kowtowcleave", "protect", "suckerpunch", "swordsdance"]},
+  {"species": "Rillaboom", "item": "assaultvest", "ability": "grassysurge", "nature": "adamant", "moves": ["fakeout", "grassyglide", "highhorsepower", "woodhammer"]},
+  {"species": "Incineroar", "item": "sitrusberry", "ability": "intimidate", "nature": "careful", "moves": ["fakeout", "flareblitz", "partingshot", "taunt"]},
+  {"species": "Salamence", "item": "salamencite", "ability": "intimidate", "nature": "modest", "moves": ["dracometeor", "hypervoice", "protect", "tailwind"]},
+  {"species": "Staraptor", "item": "staraptite", "ability": "intimidate", "nature": "jolly", "moves": ["bravebird", "closecombat", "protect", "tailwind"]}
+]
