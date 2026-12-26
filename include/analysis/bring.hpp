@@ -19,7 +19,6 @@ struct BringChoice{
 };
 
 // Which of `mine` to bring against `theirs`. Every way of choosing bring_size of mine is scored
-// With by_lead, selecting 2 of your 4 gives your best leads against their likely leads.
 // Best first, at most `results`. Errors on unknown names, duplicates, or a bring larger than your team.
 [[nodiscard]]
 Result<std::vector<BringChoice>> select_bring(const TeamScorer& scorer, const UsageTable& usage, const std::vector<std::string>& mine, const std::vector<std::string>& theirs, const BringConfig& config = {});
