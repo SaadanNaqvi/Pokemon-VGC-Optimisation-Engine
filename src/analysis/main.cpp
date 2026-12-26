@@ -14,10 +14,11 @@
 #include "analysis/search.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|sets|pairs [top_n] | score <pokemon>... | search [seed pokemon]...]";
+    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|pairs [top_n] | sets [top_n | pokemon [top_n]] | score <pokemon>... | search [seed pokemon]...]";
     constexpr int kMinGames = 20;
     constexpr int kMinBuildGames = 20;
     constexpr int kMinPairGames = 30;
+    constexpr int kMinTeamBuildGames = 30;
 
     [[nodiscard]]
     Result<size_t> parse_count(std::string_view text){
@@ -138,6 +139,56 @@ namespace{
         }
     }
 
+    std::string describe_build(const std::string& key){
+        std::vector<std::string> parts;
+        size_t start = 0;
+        for (size_t i = 0; i <= key.size(); ++i){
+            if (i == key.size() || key[i] == '|'){
+                parts.push_back(key.substr(start, i - start));
+                start = i + 1;
+            }
+        }
+        if (parts.size() != 4) return key;
+        std::string moves = parts[3];
+        std::string spaced;
+        for (char c : moves){
+            if (c == '+') spaced += ", ";
+            else spaced += c;
+        }
+        return parts[0] + " / " + parts[1] + " / " + parts[2] + " / " + spaced;
+    }
+
+    Result<void> print_species_sets(const SetTable& sets, const std::string& name, size_t top){
+        const auto it = sets.find(name);
+        if (it == sets.end()) return std::unexpected(Error{ErrorCode::Parse, "no builds for '" + name + "' (names are case sensitive, e.g. Rillaboom; only team sheet battles carry builds)"});
+        const SetStats& stats = it->second;
+
+        std::cout << name << "  (" << stats.sheets << " sheets, " << stats.builds.size() << " distinct builds)\n"
+                  << "  items:     " << join_top(stats.items, 5, stats.sheets) << '\n'
+                  << "  abilities: " << join_top(stats.abilities, 3, stats.sheets) << '\n'
+                  << "  natures:   " << join_top(stats.natures, 3, stats.sheets) << '\n'
+                  << "  moves:     " << join_top(stats.moves, 10, stats.sheets) << "\n\n";
+
+        std::vector<const BuildEntry*> rows;
+        for (const BuildEntry& entry : stats.builds) rows.push_back(&entry);
+        std::sort(rows.begin(), rows.end(), [](const BuildEntry* a, const BuildEntry* b){
+            return a->second.sheets != b->second.sheets ? a->second.sheets > b->second.sheets : a->first < b->first;
+        });
+        if (top > 0 && rows.size() > top) rows.resize(top);
+
+        std::cout << std::right << std::setw(4) << "#" << std::setw(8) << "sheets" << std::setw(8) << "games" << std::setw(8) << "win%" << std::setw(8) << "lo" << std::setw(8) << "hi" << "  build (item / ability / nature / moves)\n"
+                  << std::fixed << std::setprecision(1);
+        for (size_t i = 0; i < rows.size(); ++i){
+            const BuildStats& b = rows[i]->second;
+            const Interval iv = b.win_interval();
+            std::cout << std::setw(4) << i + 1 << std::setw(8) << b.sheets << std::setw(8) << b.games;
+            if (b.games == 0) std::cout << std::setw(8) << "-" << std::setw(8) << "-" << std::setw(8) << "-";
+            else std::cout << std::setw(8) << 100.0 * b.win_rate() << std::setw(8) << 100.0 * iv.low << std::setw(8) << 100.0 * iv.high;
+            std::cout << "  " << describe_build(rows[i]->first) << (is_mega_stone(name, build_item(rows[i]->first)) ? "  [MEGA]" : "") << '\n';
+        }
+        return {};
+    }
+
     void print_pairs(const PairTable& pairs, size_t top){
         std::vector<std::pair<std::string, const PairStats*>> rows;
         for (const auto& [key, p] : pairs){
@@ -170,20 +221,41 @@ namespace{
         }
     }
 
-    void print_search(const std::vector<ScoredTeam>& teams){
+    void print_search(const std::vector<ScoredTeam>& teams, const SetTable& sets){
         std::cout << std::fixed << std::setprecision(3);
         for (size_t i = 0; i < teams.size(); ++i){
             const ScoredTeam& t = teams[i];
-            std::cout << i + 1 << ". " << t.score.total << "  (matchup " << t.score.matchup << ", coverage -" << t.score.coverage_penalty << ", synergy " << (t.score.synergy < 0 ? "" : "+") << t.score.synergy << ")\n   ";
-            for (const std::string& m : t.members) std::cout << m << "  ";
-            std::cout << '\n';
+            const std::vector<ChosenBuild> builds = assign_builds(sets, t.members, kMinTeamBuildGames);
+
+            std::cout << i + 1 << ". " << t.score.total << "  (matchup " << t.score.matchup << ", coverage -" << t.score.coverage_penalty << ", synergy " << (t.score.synergy < 0 ? "" : "+") << t.score.synergy << ")\n";
+            if (i == 0){
+                for (const ChosenBuild& b : builds){
+                    std::cout << "   " << b.species << (b.mega ? "  [MEGA]" : "") << '\n';
+                    if (!b.has_build){
+                        std::cout << "      no build available (fewer than " << kMinTeamBuildGames << " games, or its item is taken)\n";
+                        continue;
+                    }
+                    const Interval iv = b.stats.win_interval();
+                    std::cout << "      " << describe_build(b.key) << "\n      " << b.stats.games << " games, win " << std::setprecision(1) << 100.0 * b.stats.win_rate() << "% [" << 100.0 * iv.low << "-" << 100.0 * iv.high << "]" << std::setprecision(3) << '\n';
+                }
+            }
+            else{
+                std::cout << "  ";
+                for (const ChosenBuild& b : builds) std::cout << ' ' << b.species << (b.has_build ? "@" + b.item : "") << (b.mega ? "*" : "");
+                std::cout << '\n';
+            }
+
+            int megas = 0;
+            for (const ChosenBuild& b : builds) megas += b.mega;
+            if (megas > 1) std::cout << "   " << megas << " Mega Stones on this team; only one Pokemon can Mega Evolve per battle.\n";
             if (!t.score.uncovered.empty()){
                 std::cout << "   no answer to:";
                 for (const std::string& name : t.score.uncovered) std::cout << ' ' << name;
                 std::cout << '\n';
             }
+            std::cout << '\n';
         }
-        std::cout << "\nSpecies clause only. Items, moves and the 4 to bring are not chosen here; run `sets` for builds.\n";
+        std::cout << "Builds are each Pokemon's best by win rate lower bound (" << kMinTeamBuildGames << "+ games), chosen so no item repeats. Every Pokemon not seeded has a build with that many games. * = holds a Mega Stone. The 4 to bring are not chosen here.\n";
     }
 
     [[nodiscard]]
@@ -194,8 +266,15 @@ namespace{
         }
 
         size_t top = cmd == "usage" ? 20 : cmd == "sets" ? 15 : cmd == "pairs" ? 25 : 12;
-        if (cmd != "score" && cmd != "search" && argc > 2){
-            const auto n = parse_count(argv[2]);
+        std::string species;
+        int count_arg = 2;
+        if (cmd == "sets" && argc > 2 && !parse_count(argv[2])){
+            species = argv[2];
+            top = 10;
+            count_arg = 3;
+        }
+        if (cmd != "score" && cmd != "search" && argc > count_arg){
+            const auto n = parse_count(argv[count_arg]);
             if (!n) return std::unexpected(n.error());
             top = *n;
         }
@@ -204,7 +283,9 @@ namespace{
         if (!battles) return std::unexpected(battles.error());
 
         if (cmd == "sets"){
-            print_sets(compute_sets(*battles), top);
+            const SetTable sets = compute_sets(*battles);
+            if (!species.empty()) return print_species_sets(sets, species, top);
+            print_sets(sets, top);
             return {};
         }
 
@@ -229,11 +310,13 @@ namespace{
                 return {};
             }
 
+            const SetTable sets = compute_sets(*battles);
             SearchConfig config;
             config.seed = names;
-            const auto teams = search_teams(scorer, usage, config);
+            config.min_build_games = kMinTeamBuildGames;
+            const auto teams = search_teams(scorer, usage, sets, config);
             if (!teams) return std::unexpected(teams.error());
-            print_search(*teams);
+            print_search(*teams, sets);
             return {};
         }
 

@@ -144,3 +144,82 @@ TEST(BestBuild, PicksHighestLowerBoundAboveMinGames){
     EXPECT_EQ(best_build(s, 1000), nullptr);
     EXPECT_EQ(best_build(SetStats{}, 1), nullptr);
 }
+
+TEST(MegaStone, MatchesSpeciesStonesOnly){
+    EXPECT_TRUE(is_mega_stone("Salamence", "salamencite"));
+    EXPECT_TRUE(is_mega_stone("Charizard", "Charizardite Y"));
+    EXPECT_TRUE(is_mega_stone("Garchomp", "garchompitez"));
+    EXPECT_TRUE(is_mega_stone("Floette-Eternal", "floettite"));
+    EXPECT_TRUE(is_mega_stone("Raichu", "Raichunite X"));
+    EXPECT_FALSE(is_mega_stone("Salamence", "Choice Scarf"));
+    EXPECT_FALSE(is_mega_stone("Clefable", "Eviolite"));
+    EXPECT_FALSE(is_mega_stone("Salamence", "garchompite"));
+}
+
+TEST(BuildItem, IsTheFirstField){
+    EXPECT_EQ(build_item("focussash|intimidate|jolly|fakeout"), "focussash");
+}
+
+namespace{
+    SetStats with_builds(std::initializer_list<std::pair<const char*, BuildStats>> builds){
+        SetStats s;
+        for (const auto& [key, stats] : builds) s.builds[key] = stats;
+        return s;
+    }
+
+    BuildStats record(int games, int wins){
+        return BuildStats{games, games, wins, games};
+    }
+}
+
+TEST(AssignBuilds, PicksBestBuildPerMember){
+    SetTable sets;
+    sets["A"] = with_builds({{"sash|ab|jolly|m", record(200, 130)}, {"scarf|ab|jolly|m", record(200, 100)}});
+    const auto picks = assign_builds(sets, {"A"}, 20);
+    ASSERT_EQ(picks.size(), 1u);
+    EXPECT_TRUE(picks[0].has_build);
+    EXPECT_EQ(picks[0].item, "sash");
+    EXPECT_EQ(picks[0].stats.games, 200);
+}
+
+TEST(AssignBuilds, ItemClauseForcesTheBetterTotal){
+    SetTable sets;
+    sets["A"] = with_builds({{"sash|ab|n|m", record(500, 350)}, {"scarf|ab|n|m", record(500, 300)}});
+    sets["B"] = with_builds({{"sash|ab|n|m", record(500, 340)}, {"vest|ab|n|m", record(500, 335)}});
+    const auto picks = assign_builds(sets, {"A", "B"}, 20);
+    EXPECT_NE(picks[0].item, picks[1].item);
+    EXPECT_EQ(picks[0].item, "sash");
+    EXPECT_EQ(picks[1].item, "vest");
+}
+
+TEST(AssignBuilds, MissingOrThinMembersHaveNoBuild){
+    SetTable sets;
+    sets["A"] = with_builds({{"sash|ab|n|m", record(5, 5)}});
+    sets["B"] = with_builds({{"scarf|ab|n|m", record(100, 60)}});
+    const auto picks = assign_builds(sets, {"A", "B", "Nobody"}, 20);
+    EXPECT_FALSE(picks[0].has_build);
+    EXPECT_TRUE(picks[1].has_build);
+    EXPECT_FALSE(picks[2].has_build);
+    EXPECT_EQ(picks[2].species, "Nobody");
+}
+
+TEST(AssignBuilds, FlagsMegaStonesAndNeverRepeatsAnItem){
+    SetTable sets;
+    sets["Salamence"] = with_builds({{"salamencite|intimidate|jolly|m", record(100, 60)}});
+    sets["Garchomp"] = with_builds({{"garchompitez|roughskin|jolly|m", record(100, 55)}, {"choicescarf|roughskin|jolly|m", record(100, 50)}});
+    const auto picks = assign_builds(sets, {"Salamence", "Garchomp"}, 20);
+    EXPECT_TRUE(picks[0].mega);
+    EXPECT_TRUE(picks[1].mega);
+    EXPECT_EQ(picks[1].item, "garchompitez");
+}
+
+TEST(AssignBuilds, FillingMoreMembersBeatsBetterBuilds){
+    SetTable sets;
+    sets["A"] = with_builds({{"sash|ab|n|m", record(500, 400)}, {"vest|ab|n|m", record(500, 200)}});
+    sets["B"] = with_builds({{"sash|ab|n|m", record(500, 300)}});
+    const auto picks = assign_builds(sets, {"A", "B"}, 20);
+    EXPECT_TRUE(picks[0].has_build);
+    EXPECT_TRUE(picks[1].has_build);
+    EXPECT_EQ(picks[0].item, "vest");
+    EXPECT_EQ(picks[1].item, "sash");
+}

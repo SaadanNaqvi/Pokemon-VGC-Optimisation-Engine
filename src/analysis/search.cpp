@@ -28,11 +28,20 @@ namespace{
     }
 
     [[nodiscard]]
-    std::vector<std::string> candidates(const UsageTable& usage, const SearchConfig& config){
+    bool has_build_data(const SetTable& sets, const std::string& name, int min_games){
+        if (min_games <= 0) return true;
+        const auto it = sets.find(name);
+        if (it == sets.end()) return false;
+        return std::any_of(it->second.builds.begin(), it->second.builds.end(), [&](const BuildEntry& b){ return b.second.games >= min_games; });
+    }
+
+    [[nodiscard]]
+    std::vector<std::string> candidates(const UsageTable& usage, const SetTable& sets, const SearchConfig& config){
         std::vector<std::pair<std::string, int>> pool;
         for (const auto& [name, u] : usage){
             if (u.used < config.min_used || u.used == 0) continue;
             if (contains(config.banned, name) || contains(config.seed, name)) continue;
+            if (!has_build_data(sets, name, config.min_build_games)) continue;
             pool.emplace_back(name, u.used);
         }
         std::sort(pool.begin(), pool.end(), [](const auto& a, const auto& b){
@@ -53,18 +62,28 @@ namespace{
         return key;
     }
 
+    [[nodiscard]]
+    bool buildable(const SetTable& sets, const ScoredTeam& team, const SearchConfig& config){
+        if (config.min_build_games <= 0) return true;
+        const std::vector<ChosenBuild> builds = assign_builds(sets, team.members, config.min_build_games);
+        for (const ChosenBuild& b : builds){
+            if (!b.has_build && !contains(config.seed, b.species)) return false;
+        }
+        return true;
+    }
+
     bool better(const ScoredTeam& a, const ScoredTeam& b){
         if (a.score.total != b.score.total) return a.score.total > b.score.total;
         return team_key(a.members) < team_key(b.members);
     }
 }
 
-Result<std::vector<ScoredTeam>> search_teams(const TeamScorer& scorer, const UsageTable& usage, const SearchConfig& config){
+Result<std::vector<ScoredTeam>> search_teams(const TeamScorer& scorer, const UsageTable& usage, const SetTable& sets, const SearchConfig& config){
     if (const auto ok = validate(usage, config); !ok) return std::unexpected(ok.error());
 
-    const std::vector<std::string> pool = candidates(usage, config);
+    const std::vector<std::string> pool = candidates(usage, sets, config);
     if (config.seed.size() + pool.size() < config.team_size){
-        return std::unexpected(Error{ErrorCode::Parse, "only " + std::to_string(config.seed.size() + pool.size()) + " Pokemon available for a team of " + std::to_string(config.team_size) + " (lower min_used or raise candidate_pool)"});
+        return std::unexpected(Error{ErrorCode::Parse, "only " + std::to_string(config.seed.size() + pool.size()) + " Pokemon available for a team of " + std::to_string(config.team_size) + " (lower min_used or min_build_games, or raise candidate_pool)"});
     }
 
     std::vector<ScoredTeam> beam{{config.seed, scorer.score(config.seed)}};
@@ -83,9 +102,17 @@ Result<std::vector<ScoredTeam>> search_teams(const TeamScorer& scorer, const Usa
                 next.push_back({std::move(members), std::move(score)});
             }
         }
-        const size_t keep = std::min(next.size(), size + 1 == config.team_size ? std::max(config.beam_width, config.results) : config.beam_width);
-        std::partial_sort(next.begin(), next.begin() + static_cast<std::ptrdiff_t>(keep), next.end(), better);
-        next.resize(keep);
+        const bool last = size + 1 == config.team_size;
+        std::sort(next.begin(), next.end(), better);
+        if(last){
+            std::vector<ScoredTeam> valid;
+            for (ScoredTeam& t : next){
+                if (valid.size() == config.results) break;
+                if (buildable(sets, t, config)) valid.push_back(std::move(t));
+            }
+            next = std::move(valid);
+        }
+        else if (next.size() > config.beam_width) next.resize(config.beam_width);
         beam = std::move(next);
     }
 
