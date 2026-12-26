@@ -259,7 +259,7 @@ namespace{
         std::cout << "Builds are each Pokemon's best by win rate lower bound (" << kMinTeamBuildGames << "+ games), chosen so no item repeats. Every Pokemon not seeded has a build with that many games. * = holds a Mega Stone. The 4 to bring are not chosen here.\n";
     }
 
-    void print_bring(const std::vector<BringChoice>& choices, const TeamScorer& scorer, const std::vector<std::string>& mine, const std::vector<std::string>& theirs){
+    void print_bring(const std::vector<BringChoice>& choices, const std::vector<BringChoice>& leads, const TeamScorer& scorer, const std::vector<std::string>& mine, const std::vector<std::string>& theirs){
         const std::vector<std::string>& best = choices.front().members;
         constexpr int kLabel = 18;
         constexpr int kCell = 9;
@@ -288,7 +288,19 @@ namespace{
                 std::cout << '\n';
             }
         }
-        std::cout << "\nTheir Pokemon count by how often they are normally brought. The 2 leads are not chosen here.\n";
+        std::cout << "\nleads from the best bring (their Pokemon weighted by how often they lead):\n";
+        for (size_t i = 0; i < leads.size(); ++i){
+            const BringChoice& l = leads[i];
+            std::cout << i + 1 << ". " << l.members[0] << " + " << l.members[1] << "  " << l.score.total;
+            if (i == 0){
+                std::cout << "   back: ";
+                for (const std::string& m : choices.front().members){
+                    if (std::find(l.members.begin(), l.members.end(), m) == l.members.end()) std::cout << m << ' ';
+                }
+            }
+            std::cout << '\n';
+        }
+        std::cout << "\nTheir Pokemon count by how often they are normally brought. Leads are a first estimate.\n";
     }
 
     [[nodiscard]]
@@ -340,7 +352,12 @@ namespace{
             const TeamScorer scorer(matchups, usage, pairs);
             const auto choices = select_bring(scorer, usage, mine, theirs);
             if (!choices) return std::unexpected(choices.error());
-            print_bring(*choices, scorer, mine, theirs);
+            BringConfig lead_config;
+            lead_config.bring_size = 2;
+            lead_config.by_lead = true;
+            const auto leads = select_bring(scorer, usage, choices->front().members, theirs, lead_config);
+            if (!leads) return std::unexpected(leads.error());
+            print_bring(*choices, *leads, scorer, mine, theirs);
             return {};
         }
 

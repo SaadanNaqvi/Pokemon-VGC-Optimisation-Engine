@@ -15,12 +15,12 @@ namespace{
     }
 
     [[nodiscard]]
-    std::vector<MetaEntry> threats_from(const UsageTable& usage, const std::vector<std::string>& theirs){
+    std::vector<MetaEntry> threats_from(const UsageTable& usage, const std::vector<std::string>& theirs, bool by_lead){
         std::vector<MetaEntry> threats;
         double total = 0;
         for (const std::string& name : theirs){
             const UsageStats& u = usage.at(name);
-            const double rate = u.in_team == 0 ? 0.0 : static_cast<double>(u.used) / u.in_team;
+            const double rate = u.in_team == 0 ? 0.0 : static_cast<double>(by_lead ? u.lead : u.used) / u.in_team;
             threats.push_back({name, rate});
             total += rate;
         }
@@ -36,7 +36,7 @@ Result<std::vector<BringChoice>> select_bring(const TeamScorer& scorer, const Us
     if (const auto ok = check_names(usage, mine, "your"); !ok) return std::unexpected(ok.error());
     if (const auto ok = check_names(usage, theirs, "the opposing"); !ok) return std::unexpected(ok.error());
 
-    const std::vector<MetaEntry> threats = threats_from(usage, theirs);
+    const std::vector<MetaEntry> threats = threats_from(usage, theirs, config.by_lead);
 
     std::vector<BringChoice> choices;
     std::vector<size_t> pick(config.bring_size);
