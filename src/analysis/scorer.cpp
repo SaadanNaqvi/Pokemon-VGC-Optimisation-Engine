@@ -50,7 +50,8 @@ TeamScore TeamScorer::score(const std::vector<std::string>& team) const{
             result.pairs_used++;
         }
     }
-    if (result.pairs_used > 0) result.synergy = config_.synergy_weight * lift_sum / result.pairs_used;
+    const size_t pair_count = team.size() * (team.size() - 1) / 2;
+    if (pair_count > 0) result.synergy = config_.synergy_weight * lift_sum / static_cast<double>(pair_count);
 
     result.total = result.matchup - result.coverage_penalty + result.synergy;
     return result;

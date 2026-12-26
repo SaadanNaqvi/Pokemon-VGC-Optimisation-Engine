@@ -27,7 +27,7 @@ struct TeamScore{
     double matchup = 0;
     double coverage_penalty = 0;
     double synergy = 0;
-    int pairs_used = 0;
+    int pairs_used = 0; // pairs with enough games; the rest count as zero lift
     std::vector<std::string> uncovered;
 };
 

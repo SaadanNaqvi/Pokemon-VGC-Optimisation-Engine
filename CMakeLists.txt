@@ -58,6 +58,7 @@ add_library(vgc_analysis_lib STATIC
     src/analysis/sets.cpp
     src/analysis/pairs.cpp
     src/analysis/scorer.cpp
+    src/analysis/search.cpp
     src/analysis/wilson.cpp
 )
 target_include_directories(vgc_analysis_lib PUBLIC include)

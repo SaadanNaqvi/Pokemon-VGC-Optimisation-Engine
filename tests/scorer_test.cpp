@@ -106,7 +106,7 @@ TEST(TeamScorer, SynergyIsPairLiftOverMembersAndIgnoresThinPairs){
 
     const TeamScore s = scorer.score({"Ace", "Support", "Weak"});
     EXPECT_EQ(s.pairs_used, 1);
-    EXPECT_NEAR(s.synergy, 0.7 - 0.6, 1e-12);
+    EXPECT_NEAR(s.synergy, (0.7 - 0.6) / 3, 1e-12);
 }
 
 TEST(TeamScorer, EmptyTeamAndNoDataAreSafe){
