@@ -39,6 +39,10 @@ class TeamScorer{
         [[nodiscard]]
         TeamScore score(const std::vector<std::string>& team) const;
 
+        // The same score against any list of threats instead of the meta; weights should sum to 1.
+        [[nodiscard]]
+        TeamScore score_against(const std::vector<std::string>& team, const std::vector<MetaEntry>& threats) const;
+
         // Lower bound of mon's win rate against opponent; 0.5 for a mirror or a matchup with fewer than min_games.
         [[nodiscard]]
         double matchup_value(const std::string& mon, const std::string& opponent) const;

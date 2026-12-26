@@ -10,6 +10,7 @@ add_executable(vgc_tests
     pairs_test.cpp
     scorer_test.cpp
     search_test.cpp
+    bring_test.cpp
     wilson_test.cpp
     battle_text_test.cpp
     util_test.cpp

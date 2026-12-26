@@ -12,9 +12,10 @@
 #include "analysis/pairs.hpp"
 #include "analysis/scorer.hpp"
 #include "analysis/search.hpp"
+#include "analysis/bring.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|pairs [top_n] | sets [top_n | pokemon [top_n]] | score <pokemon>... | search [seed pokemon]...]";
+    constexpr std::string_view kUsage = "Usage: vgc_analysis [usage|matchups|pairs [top_n] | sets [top_n | pokemon [top_n]] | score <pokemon>... | search [seed pokemon]... | bring <your 6> vs <their 6>]";
     constexpr int kMinGames = 20;
     constexpr int kMinBuildGames = 20;
     constexpr int kMinPairGames = 30;
@@ -258,10 +259,42 @@ namespace{
         std::cout << "Builds are each Pokemon's best by win rate lower bound (" << kMinTeamBuildGames << "+ games), chosen so no item repeats. Every Pokemon not seeded has a build with that many games. * = holds a Mega Stone. The 4 to bring are not chosen here.\n";
     }
 
+    void print_bring(const std::vector<BringChoice>& choices, const TeamScorer& scorer, const std::vector<std::string>& mine, const std::vector<std::string>& theirs){
+        const std::vector<std::string>& best = choices.front().members;
+        constexpr int kLabel = 18;
+        constexpr int kCell = 9;
+
+        std::cout << "win% (lower bound) of your Pokemon vs theirs; * = brought in the best choice\n" << std::setw(kLabel) << "";
+        for (const std::string& m : mine){
+            const bool brought = std::find(best.begin(), best.end(), m) != best.end();
+            std::cout << std::right << std::setw(kCell) << short_name(m, kCell - 2) + (brought ? "*" : "");
+        }
+        std::cout << '\n' << std::fixed << std::setprecision(1);
+        for (const std::string& t : theirs){
+            std::cout << std::left << std::setw(kLabel) << short_name(t, kLabel - 1) << std::right;
+            for (const std::string& m : mine) std::cout << std::setw(kCell) << 100.0 * scorer.matchup_value(m, t);
+            std::cout << '\n';
+        }
+        std::cout << "(50.0 also means a mirror or fewer than " << scorer.config().min_games << " games)\n\n" << std::setprecision(3);
+
+        for (size_t i = 0; i < choices.size(); ++i){
+            const BringChoice& c = choices[i];
+            std::cout << i + 1 << ". " << c.score.total << "  (matchup " << c.score.matchup << ", coverage -" << c.score.coverage_penalty << ", synergy " << (c.score.synergy < 0 ? "" : "+") << c.score.synergy << ")\n   ";
+            for (const std::string& m : c.members) std::cout << m << "  ";
+            std::cout << '\n';
+            if (!c.score.uncovered.empty()){
+                std::cout << "   no answer to:";
+                for (const std::string& name : c.score.uncovered) std::cout << ' ' << name;
+                std::cout << '\n';
+            }
+        }
+        std::cout << "\nTheir Pokemon count by how often they are normally brought. The 2 leads are not chosen here.\n";
+    }
+
     [[nodiscard]]
     Result<void> run(int argc, char* argv[]){
         const std::string_view cmd = argc > 1 ? argv[1] : "usage";
-        if (cmd != "usage" && cmd != "matchups" && cmd != "sets" && cmd != "pairs" && cmd != "score" && cmd != "search"){
+        if (cmd != "usage" && cmd != "matchups" && cmd != "sets" && cmd != "pairs" && cmd != "score" && cmd != "search" && cmd != "bring"){
             return std::unexpected(Error{ErrorCode::Parse, "unknown command '" + std::string(cmd) + "'. " + std::string(kUsage)});
         }
 
@@ -273,7 +306,7 @@ namespace{
             top = 10;
             count_arg = 3;
         }
-        if (cmd != "score" && cmd != "search" && argc > count_arg){
+        if (cmd != "score" && cmd != "search" && cmd != "bring" && argc > count_arg){
             const auto n = parse_count(argv[count_arg]);
             if (!n) return std::unexpected(n.error());
             top = *n;
@@ -286,6 +319,28 @@ namespace{
             const SetTable sets = compute_sets(*battles);
             if (!species.empty()) return print_species_sets(sets, species, top);
             print_sets(sets, top);
+            return {};
+        }
+
+        if (cmd == "bring"){
+            std::vector<std::string> mine, theirs;
+            bool versus = false;
+            for (int i = 2; i < argc; ++i){
+                if (std::string_view(argv[i]) == "vs"){
+                    if (versus) return std::unexpected(Error{ErrorCode::Parse, "only one 'vs' is allowed. " + std::string(kUsage)});
+                    versus = true;
+                }
+                else (versus ? theirs : mine).emplace_back(argv[i]);
+            }
+            if (!versus || mine.empty() || theirs.empty()) return std::unexpected(Error{ErrorCode::Parse, "bring needs your team, 'vs', then their team. " + std::string(kUsage)});
+
+            const UsageTable usage = compute_usage(*battles);
+            const MatchupTable matchups = compute_matchups(*battles);
+            const PairTable pairs = compute_pairs(*battles);
+            const TeamScorer scorer(matchups, usage, pairs);
+            const auto choices = select_bring(scorer, usage, mine, theirs);
+            if (!choices) return std::unexpected(choices.error());
+            print_bring(*choices, scorer, mine, theirs);
             return {};
         }
 

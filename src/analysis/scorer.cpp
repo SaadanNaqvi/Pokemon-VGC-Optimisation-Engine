@@ -24,10 +24,14 @@ double TeamScorer::matchup_value(const std::string& mon, const std::string& oppo
 }
 
 TeamScore TeamScorer::score(const std::vector<std::string>& team) const{
+    return score_against(team, meta_);
+}
+
+TeamScore TeamScorer::score_against(const std::vector<std::string>& team, const std::vector<MetaEntry>& threats) const{
     TeamScore result;
 
     double uncovered_weight = 0;
-    for (const MetaEntry& threat: meta_){
+    for (const MetaEntry& threat : threats){
         double best = 0;
         for (const std::string& mon : team) best = std::max(best, matchup_value(mon, threat.name));
         result.matchup += threat.weight * best;

@@ -1,0 +1,23 @@
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "analysis/scorer.hpp"
+#include "common/error_handler.hpp"
+
+struct BringConfig{
+    size_t bring_size = 4;
+    size_t results = 3;
+};
+
+struct BringChoice{
+    std::vector<std::string> members;
+    TeamScore score;
+};
+
+// Which of `mine` to bring against `theirs`. Every way of choosing bring_size of mine is scored
+// Best first, at most `results`. Errors on unknown names, duplicates, or a bring larger than your team.
+[[nodiscard]]
+Result<std::vector<BringChoice>> select_bring(const TeamScorer& scorer, const UsageTable& usage, const std::vector<std::string>& mine, const std::vector<std::string>& theirs, const BringConfig& config = {});
