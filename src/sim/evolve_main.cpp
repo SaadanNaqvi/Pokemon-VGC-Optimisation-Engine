@@ -11,10 +11,11 @@
 #include "sim/engine_process.hpp"
 #include "sim/evolve.hpp"
 #include "sim/protocol.hpp"
+#include "sim/team_pool.hpp"
 
 namespace{
     constexpr std::string_view kUsage =
-        "Usage: vgc_evolve [--population N] [--generations N] [--gauntlet N] [--games N] [--final-games N]\n"
+        "Usage: vgc_evolve [--population N] [--generations N] [--gauntlet N] [--hall N] [--games N] [--final-games N]\n"
         "                  [--results N] [--min-used N] [--random F] [--seed N] [--threads N] [--out DIR]\n"
         "                  [--no-validate] [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]";
 
@@ -23,7 +24,6 @@ namespace{
         std::string out = "sim/generated/evolved";
         std::string dex = "sim/generated/dex.json";
         std::string engine = "sim/vendor/pokemon-showdown";
-        bool validate = true;
     };
 
     Result<double> parse_number(std::string_view text, const std::string& what){
@@ -39,7 +39,7 @@ namespace{
         for (int i = 1; i < argc; i++){
             const std::string arg = argv[i];
             if (arg == "--no-validate"){
-                o.validate = false;
+                o.config.validate = false;
                 continue;
             }
             if (arg.rfind("--", 0) != 0 || i + 1 >= argc) return std::unexpected(Error{ErrorCode::Parse, "bad argument " + arg + ". " + std::string(kUsage)});
@@ -55,6 +55,7 @@ namespace{
                 if (arg == "--population") c.population = static_cast<size_t>(*n);
                 else if (arg == "--generations") c.generations = static_cast<int>(*n);
                 else if (arg == "--gauntlet") c.gauntlet_size = static_cast<size_t>(*n);
+                else if (arg == "--hall") c.hall_size = static_cast<size_t>(*n);
                 else if (arg == "--games") c.games_per_opponent = static_cast<int>(*n);
                 else if (arg == "--final-games") c.final_games = static_cast<int>(*n);
                 else if (arg == "--results") c.results = static_cast<size_t>(*n);
@@ -97,6 +98,10 @@ namespace{
 
         const auto dex = Dex::load(o.dex);
         if (!dex) return std::unexpected(dex.error());
+        const auto roster = load_roster();
+        if (!roster) return std::unexpected(roster.error());
+        EvolveConfig config = o.config;
+        config.allowed_species = *roster;
         const auto battles = load_battles();
         if (!battles) return std::unexpected(battles.error());
 
@@ -106,24 +111,27 @@ namespace{
         const SetTable sets = compute_sets(*battles);
         const TeamScorer scorer(matchups, usage, pairs);
 
-        std::cout << "population " << o.config.population << ", " << o.config.generations << " generations, " << o.config.games_per_opponent << " games per opponent per round\n";
-        const auto result = evolve(*dex, usage, sets, scorer, o.config, [](const GenerationReport& r){
+        std::cout << "population " << config.population << ", " << config.generations << " generations, " << config.games_per_opponent << " games per opponent per round, " << roster->size() << " species allowed by the regulation"
+                  << (config.validate ? ", every team checked by the format validator" : ", validator off") << '\n';
+        const auto result = evolve(*dex, usage, sets, scorer, config, [](const GenerationReport& r){
             std::cout << std::fixed << std::setprecision(1)
                       << "generation " << std::setw(2) << r.generation << ": best " << 100.0 * r.best_rate << "% over " << r.best_games << " games, population mean " << 100.0 * r.mean_rate
-                      << "%, " << r.evaluated << " teams tried, " << r.total_games << " games, " << r.seconds << "s" << std::endl;
+                      << "%, gauntlet " << r.seeds << "+" << r.champions << ", " << r.evaluated << " teams tried (" << r.rejected << " refused), " << r.total_games << " games, " << r.seconds << "s" << std::endl;
         });
         if (!result) return std::unexpected(result.error());
 
         std::filesystem::create_directories(o.out);
-        std::cout << "\ngauntlet (" << result->gauntlet.size() << " teams):\n";
+        std::cout << "\nfinal gauntlet (" << result->gauntlet.size() << " teams; champions are earlier evolved leaders):\n";
         for (size_t g = 0; g < result->gauntlet.size(); g++){
+            const size_t index = static_cast<size_t>(result->gauntlet[g]);
             std::cout << "  " << g + 1 << ":";
-            for (const Build& b : result->gauntlet[g]) std::cout << ' ' << b.species;
+            for (const Build& b : result->opponents[index]) std::cout << ' ' << b.species;
             std::cout << '\n';
-            if (auto w = write_text(std::filesystem::path(o.out) / ("gauntlet_" + std::to_string(g + 1) + ".json"), ojson(result->gauntlet[g]).dump(2)); !w) return w;
+            if (auto w = write_text(std::filesystem::path(o.out) / ("gauntlet_" + std::to_string(g + 1) + ".json"), ojson(result->opponents[index]).dump(2)); !w) return w;
         }
+        if (auto w = write_text(std::filesystem::path(o.out) / "opponents.json", ojson(result->opponents).dump()); !w) return w;
 
-        std::cout << "\nbest teams, ranked by the low end of the win interval over the final round:\n";
+        std::cout << "\nbest teams, ranked by the low end of the win interval against the final gauntlet:\n";
         for (size_t i = 0; i < result->best.size(); i++){
             const Individual& ind = result->best[i];
             const Interval interval = ind.win_interval();
@@ -132,21 +140,23 @@ namespace{
 
             const std::filesystem::path path = std::filesystem::path(o.out) / ("team_" + std::to_string(i + 1) + ".json");
             if (auto w = write_text(path, ojson(ind.team).dump(2)); !w) return w;
-            if (o.validate){
+            if (config.validate){
                 const auto packed = pack_team(*dex, ind.team);
                 if (!packed) return std::unexpected(packed.error());
-                const auto legal = validate_team(o.engine, o.config.format_id, *packed);
-                std::cout << "    " << (legal ? "legal in the format" : "NOT LEGAL: " + legal.error().message) << '\n';
+                const auto legal = validate_team(o.engine, config.format_id, *packed);
+                std::cout << "    " << (legal ? "legal in " + config.format_id : "NOT LEGAL: " + legal.error().message) << '\n';
             }
         }
 
         std::string lines;
         for (const Individual& ind : result->history){
-            ojson row = {{"team", ind.team}, {"games", ind.games}, {"wins", ind.wins}, {"born", ind.born}};
+            ojson vs = ojson::object();
+            for (const auto& [opponent, record] : ind.record) vs[std::to_string(opponent)] = {record.wins, record.games};
+            ojson row = {{"team", ind.team}, {"games", ind.games}, {"wins", ind.wins}, {"born", ind.born}, {"vs", vs}};
             lines += row.dump() + "\n";
         }
         if (auto w = write_text(std::filesystem::path(o.out) / "history.jsonl", lines); !w) return w;
-        std::cout << "\nteams are in " << o.out << "/team_N.json (play them with vgc_sim); every team tried is in history.jsonl\n";
+        std::cout << "\nteams are in " << o.out << "/team_N.json (play them with vgc_sim); every team tried is in history.jsonl, with its record against each opponent in opponents.json (by index)\n";
         return {};
     }
 }

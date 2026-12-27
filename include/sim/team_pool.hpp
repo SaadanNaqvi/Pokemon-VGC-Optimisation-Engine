@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -13,8 +14,13 @@
 
 // Species clause (no two of the same dex number), item clause (no item twice), four different
 // known moves each, and every species in the dex.
+// allowed: ids of the species the regulation permits; null = no roster check.
 [[nodiscard]]
-bool legal_team(const Dex& dex, const BuildTeam& team);
+bool legal_team(const Dex& dex, const BuildTeam& team, const std::set<std::string>* allowed = nullptr);
+
+// Ids of the species in the regulation roster (data/regulation_mons.json), Mega formes left out.
+[[nodiscard]]
+Result<std::set<std::string>> load_roster(const std::string& path = "data/regulation_mons.json");
 
 // The same team in any order gives the same key.
 [[nodiscard]]
@@ -30,7 +36,7 @@ std::optional<Build> build_from_key(const std::string& species, const std::strin
 class BuildPool{
     public:
         [[nodiscard]]
-        static BuildPool create(const Dex& dex, const UsageTable& usage, const SetTable& sets, int min_used, int min_sheets);
+        static BuildPool create(const Dex& dex, const UsageTable& usage, const SetTable& sets, int min_used, int min_sheets, const std::set<std::string>& allowed = {});
 
         [[nodiscard]]
         size_t size() const{ return species_.size(); }
@@ -69,6 +75,7 @@ class BuildPool{
         bool contains_species(const BuildTeam& team, const std::string& species) const;
 
         const Dex* dex_ = nullptr;
+        std::set<std::string> allowed_;
         std::vector<SpeciesPool> species_;
         std::unordered_map<std::string, size_t> index_;
 };

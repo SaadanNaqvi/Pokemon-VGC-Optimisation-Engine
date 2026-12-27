@@ -13,6 +13,10 @@ namespace{
         return std::filesystem::exists(std::string(VGC_ENGINE_DIR) + "/dist/sim/battle-stream.js");
     }
 
+    std::string roster_path(){
+        return std::string(VGC_FIXTURE_DIR) + "/../../data/regulation_mons.json";
+    }
+
     BuildTeam team_file(const char* name){
         std::ifstream in(std::string(VGC_TEAM_DIR) + "/" + name);
         return ojson::parse(in).get<BuildTeam>();
@@ -75,6 +79,34 @@ TEST(TeamPool, RejectsRepeatedItemsSpeciesAndMoves){
     BuildTeam moves = team_file("example_a.json");
     moves[0].moves[1] = moves[0].moves[0];
     EXPECT_FALSE(legal_team(*dex, moves));
+}
+
+TEST(TeamPool, RosterLeavesOutMegasAndRejectsOtherSpecies){
+    REQUIRE_DEX(dex);
+    const auto roster = load_roster(roster_path());
+    ASSERT_TRUE(roster) << roster.error().message;
+    EXPECT_TRUE(roster->contains("sneasler"));
+    EXPECT_FALSE(roster->contains("venusaurmega"));
+
+    const BuildTeam team = team_file("example_a.json");
+    EXPECT_TRUE(legal_team(*dex, team, &*roster));
+    std::set<std::string> small{"basculegion"};
+    EXPECT_FALSE(legal_team(*dex, team, &small));
+}
+
+TEST(TeamPool, PoolOnlyHoldsAllowedSpecies){
+    REQUIRE_DEX(dex);
+    const Data data;
+    const std::set<std::string> allowed{"basculegion", "golisopod", "archaludon", "chandelure", "pelipper", "indeedeef", "sneasler"};
+    const BuildPool pool = BuildPool::create(*dex, data.usage, data.sets, 100, 5, allowed);
+    EXPECT_EQ(pool.size(), 7u);
+
+    std::mt19937_64 rng(4);
+    for (int i = 0; i < 20; i++){
+        const auto team = pool.random_team(rng, 0.5, 6);
+        ASSERT_TRUE(team);
+        for (const Build& b : *team) EXPECT_TRUE(allowed.contains(to_id(b.species))) << b.species;
+    }
 }
 
 TEST(TeamPool, BuildFromKeyRoundTrips){
@@ -214,7 +246,11 @@ TEST(Evolve, SmallRunFindsTeamsAndRecordsHistory){
     config.games_per_opponent = 2;
     config.final_games = 2;
     config.results = 2;
+    config.hall_size = 2;
     config.min_build_games = 0;
+    const auto roster = load_roster(roster_path());
+    ASSERT_TRUE(roster);
+    config.allowed_species = *roster;
     config.showdown_dir = VGC_ENGINE_DIR;
     config.threads = 4;
 
@@ -224,11 +260,23 @@ TEST(Evolve, SmallRunFindsTeamsAndRecordsHistory){
     EXPECT_EQ(generations, (std::vector<int>{0, 1}));
     ASSERT_EQ(result->best.size(), 2u);
     EXPECT_GE(result->history.size(), 6u);
-    EXPECT_LE(result->gauntlet.size(), 2u);
     EXPECT_GT(result->total_games, 0);
+    EXPECT_GE(result->opponents.size(), 3u); // the seeds plus at least one champion
+    EXPECT_FALSE(result->gauntlet.empty());
+    for (int opp : result->gauntlet) EXPECT_LT(static_cast<size_t>(opp), result->opponents.size());
     for (const Individual& ind : result->best){
-        EXPECT_TRUE(legal_team(*dex, ind.team));
+        EXPECT_TRUE(legal_team(*dex, ind.team, &*roster));
         EXPECT_GT(ind.games, 0);
+        double wins = 0;
+        int games = 0;
+        for (int opp : result->gauntlet){
+            const auto it = ind.record.find(opp);
+            if (it == ind.record.end()) continue;
+            wins += it->second.wins;
+            games += it->second.games;
+        }
+        EXPECT_EQ(games, ind.games);
+        EXPECT_DOUBLE_EQ(wins, ind.wins);
         EXPECT_LE(ind.wins, ind.games);
     }
 }

@@ -225,7 +225,7 @@ Result<std::optional<EngineMessage>> EngineProcess::read_message(){
 
 Result<void> validate_team(const std::string& showdown_dir, const std::string& format_id, const std::string& packed_team){
     int write_fd = -1, read_fd = -1;
-    const pid_t pid = spawn_with_pipes({"node", showdown_dir + "/pokemon-showdown", "validate-team", format_id}, write_fd, read_fd, true);
+    const pid_t pid = spawn_with_pipes({"node", showdown_dir + "/pokemon-showdown", "validate-team", "--skip-build", format_id}, write_fd, read_fd, true);
     if (pid < 0) return std::unexpected(Error{ErrorCode::Io, errno_text("could not start node")});
 
     ::signal(SIGPIPE, SIG_IGN);

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <numeric>
 #include <set>
 
@@ -42,10 +43,11 @@ namespace{
     }
 }
 
-bool legal_team(const Dex& dex, const BuildTeam& team){
+bool legal_team(const Dex& dex, const BuildTeam& team, const std::set<std::string>* allowed){
     std::set<std::string> species, items;
     for (const Build& b : team){
         if (!dex.species(b.species) || b.item.empty()) return false;
+        if (allowed && !allowed->contains(to_id(b.species))) return false;
         if (!species.insert(clause_id(dex, b.species)).second) return false;
         if (!items.insert(b.item).second) return false;
         if (b.moves.size() != 4) return false;
@@ -55,6 +57,21 @@ bool legal_team(const Dex& dex, const BuildTeam& team){
         }
     }
     return true;
+}
+
+Result<std::set<std::string>> load_roster(const std::string& path){
+    std::ifstream in(path);
+    if (!in) return std::unexpected(Error{ErrorCode::Io, "could not open " + path});
+    std::set<std::string> ids;
+    try{
+        for (const ojson& row : ojson::parse(in)){
+            if (!json_or<bool>(row, "is_mega", false)) ids.insert(row.at("id").get<std::string>());
+        }
+    }
+    catch (const std::exception& e){
+        return std::unexpected(Error{ErrorCode::Parse, "bad roster file " + path + ": " + e.what()});
+    }
+    return ids;
 }
 
 std::string team_key(const BuildTeam& team){
@@ -84,9 +101,10 @@ std::optional<Build> build_from_key(const std::string& species, const std::strin
     return b;
 }
 
-BuildPool BuildPool::create(const Dex& dex, const UsageTable& usage, const SetTable& sets, int min_used, int min_sheets){
+BuildPool BuildPool::create(const Dex& dex, const UsageTable& usage, const SetTable& sets, int min_used, int min_sheets, const std::set<std::string>& allowed){
     BuildPool pool;
     pool.dex_ = &dex;
+    pool.allowed_ = allowed;
 
     std::vector<std::string> names;
     for (const auto& [name, stats] : sets) names.push_back(name);
@@ -105,6 +123,7 @@ BuildPool BuildPool::create(const Dex& dex, const UsageTable& usage, const SetTa
     for (const std::string& name : names){
         const auto used = usage.find(name);
         if (used == usage.end() || used->second.used < min_used || !dex.species(name)) continue;
+        if (!allowed.empty() && !allowed.contains(to_id(name))) continue;
         const SetStats& stats = sets.at(name);
 
         SpeciesPool sp;
@@ -173,7 +192,7 @@ std::optional<BuildTeam> BuildPool::random_team(std::mt19937_64& rng, double ran
             items.push_back(build->item);
             team.push_back(std::move(*build));
         }
-        if (team.size() == size && legal_team(*dex_, team)) return team;
+        if (team.size() == size && legal_team(*dex_, team, allowed_.empty() ? nullptr : &allowed_)) return team;
     }
     return std::nullopt;
 }
@@ -228,7 +247,7 @@ std::optional<BuildTeam> BuildPool::mutate(const BuildTeam& team, std::mt19937_6
         else if (op == 4) build.ability = pick_other(sp->abilities, build.ability, rng);
         else build.nature = pick_other(sp->natures, build.nature, rng);
     }
-    if (!legal_team(*dex_, out)) return std::nullopt;
+    if (!legal_team(*dex_, out, allowed_.empty() ? nullptr : &allowed_)) return std::nullopt;
     return out;
 }
 
@@ -247,6 +266,6 @@ std::optional<BuildTeam> BuildPool::crossover(const BuildTeam& a, const BuildTea
         items.push_back(m.item);
         child.push_back(m);
     }
-    if (child.size() != a.size() || !legal_team(*dex_, child)) return std::nullopt;
+    if (child.size() != a.size() || !legal_team(*dex_, child, allowed_.empty() ? nullptr : &allowed_)) return std::nullopt;
     return child;
 }
