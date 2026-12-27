@@ -8,7 +8,8 @@
 #include "sim/build.hpp"
 #include "sim/dex.hpp"
 
-enum class PlayerKind{ Smart, Random };
+// Classic is the first version of the smart player, for measuring the current one against
+enum class PlayerKind{ Smart, Classic, Random };
 
 struct Seat{
     const BuildTeam* team = nullptr;

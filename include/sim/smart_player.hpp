@@ -13,12 +13,12 @@
 // Plays by expected damage. Both teams are known (Open Team Sheets in Reg M-D): every move is
 // scored by the damage it is expected to do to each target, with bonuses for knockouts, Fake Out,
 // protecting from big hits, setting Tailwind or Trick Room when behind on speed, and so on.
-// It never switches on its own, only when a Pokemon faints or a move forces it.
+// It switches out of bad matchups (when a Pokemon is in danger and a bench Pokemon does clearly
+// better), never right after arriving, and otherwise only when a Pokemon faints or a move forces it.
 class SmartPlayer : public Player{
     public:
-        // bring: 0-based positions in `mine` of the four to bring, lead pair first; empty = choose
         [[nodiscard]]
-        static Result<std::unique_ptr<SmartPlayer>> create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring = {});
+        static Result<std::unique_ptr<SmartPlayer>> create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring = {}, bool classic = false);
 
         void observe(const std::vector<std::string>& lines) override;
 
@@ -59,6 +59,22 @@ class SmartPlayer : public Player{
         double protect_value(const Mon& me, size_t slot) const;
         [[nodiscard]]
         double matchup(const Mon& mon) const;
+        // How well a Pokemon does coming in now: its best hit on the foes, less what they do to it
+        [[nodiscard]]
+        double entry_score(const Mon& mon) const;
+        [[nodiscard]]
+        double speed_of(bool own, const Mon& mon) const;
+        // True when a moves before b this turn (Trick Room reverses it, ties go to nobody)
+        [[nodiscard]]
+        bool moves_before(bool a_own, const Mon& a, const Mon& b) const;
+        // Chance the Pokemon in `slot` is knocked out before it gets to act (only foes that move
+        // first), or at all this turn when only_faster is false
+        [[nodiscard]]
+        double death_chance(const Mon& me, int my_priority, bool only_faster) const;
+        [[nodiscard]]
+        bool just_arrived(int own_index) const;
+        [[nodiscard]]
+        std::optional<std::string> consider_switch(const Request& request, size_t slot, double stay_value, std::vector<bool>& taken) const;
 
         [[nodiscard]]
         CalcContext context() const;
@@ -69,6 +85,7 @@ class SmartPlayer : public Player{
         void sync_with(const Request& request);
 
         const Dex* dex_;
+        bool classic_ = false;
         std::vector<Mon> own_;
         std::vector<Mon> foes_;
         std::vector<int> bring_;

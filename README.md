@@ -44,7 +44,11 @@ Play two teams against each other (each team is a JSON array of builds, see `sim
     build/vgc_sim sim/teams/example_a.json sim/teams/example_b.json --games 100
     build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --games 100 --b random
 
-Players are `smart` (expected damage, KO and Protect logic, Mega, Tailwind and Trick Room) or `random`. Seats alternate every game, and `--bring-a 0,1,2,3` fixes which four are brought.
+Players are `smart` (expected damage, KO and Protect logic, Mega, Tailwind and Trick Room; speed- and knockout-aware; switches out of bad matchups; picks its four and its leads by team-wide coverage; Fake Out only on the first turn out), `classic` (the first version of the bot, no voluntary switching, kept to measure `smart` against) or `random`. To check the bot is actually better on your machine, put one team on both sides so only the player differs:
+
+    build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --a smart --b classic --games 200
+
+Above 50% (with the interval clear of it) means the newer bot is stronger. Seats alternate every game, and `--bring-a 0,1,2,3` fixes which four are brought.
 
 Evolve teams nobody has played (needs `data/battles.json`, runs in the Nix shell like everything else):
 

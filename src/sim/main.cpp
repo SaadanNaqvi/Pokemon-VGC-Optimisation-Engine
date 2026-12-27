@@ -16,7 +16,7 @@
 
 namespace{
     constexpr std::string_view kUsage =
-        "Usage: vgc_sim <team A.json> <team B.json> [--games N] [--threads N] [--a smart|random] [--b smart|random]\n"
+        "Usage: vgc_sim <team A.json> <team B.json> [--games N] [--threads N] [--a smart|classic|random] [--b smart|classic|random]\n"
         "               [--seed N] [--bring-a 0,1,2,3] [--bring-b 0,1,2,3] [--no-validate]\n"
         "               [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]";
 
@@ -90,13 +90,17 @@ namespace{
         }
         if (positional.size() != 2) return std::unexpected(Error{ErrorCode::Parse, "need two team files. " + std::string(kUsage)});
         for (const std::string& kind : {o.kind_a, o.kind_b}){
-            if (kind != "smart" && kind != "random") return std::unexpected(Error{ErrorCode::Parse, "player must be smart or random, got '" + kind + "'"});
+            if (kind != "smart" && kind != "classic" && kind != "random") return std::unexpected(Error{ErrorCode::Parse, "player must be smart, classic or random, got '" + kind + "'"});
         }
         if (o.games < 1) return std::unexpected(Error{ErrorCode::Parse, "--games must be at least 1"});
         o.team_a = positional[0];
         o.team_b = positional[1];
         if (o.threads == 0) o.threads = std::max(1u, std::thread::hardware_concurrency());
         return o;
+    }
+
+    PlayerKind kind_of(const std::string& name){
+        return name == "smart" ? PlayerKind::Smart : name == "classic" ? PlayerKind::Classic : PlayerKind::Random;
     }
 
     Result<BuildTeam> load_team(const std::string& path){
@@ -135,8 +139,8 @@ namespace{
         }
 
         MatchSpec spec;
-        spec.a = Seat{&*team_a, &*packed_a, o.kind_a == "smart" ? PlayerKind::Smart : PlayerKind::Random, o.bring_a};
-        spec.b = Seat{&*team_b, &*packed_b, o.kind_b == "smart" ? PlayerKind::Smart : PlayerKind::Random, o.bring_b};
+        spec.a = Seat{&*team_a, &*packed_a, kind_of(o.kind_a), o.bring_a};
+        spec.b = Seat{&*team_b, &*packed_b, kind_of(o.kind_b), o.bring_b};
         spec.games = o.games;
         spec.seed = o.seed;
         MatchOptions match;

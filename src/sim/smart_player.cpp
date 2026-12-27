@@ -86,8 +86,9 @@ namespace{
     }
 }
 
-Result<std::unique_ptr<SmartPlayer>> SmartPlayer::create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring){
+Result<std::unique_ptr<SmartPlayer>> SmartPlayer::create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring, bool classic){
     std::unique_ptr<SmartPlayer> player(new SmartPlayer(dex));
+    player->classic_ = classic;
     for (const Build& b : mine){
         auto mon = make_mon(dex, b);
         if (!mon) return std::unexpected(mon.error());
@@ -266,13 +267,92 @@ void SmartPlayer::sync_with(const Request& request){
     }
 }
 
+double SmartPlayer::speed_of(bool own, const Mon& mon) const{
+    double speed = boosted_stat(mon, 5);
+    if (tailwind_[own ? 0 : 1]) speed *= 2;
+    if (mon.status == "par") speed *= 0.5;
+    return speed;
+}
+
+bool SmartPlayer::moves_before(bool a_own, const Mon& a, const Mon& b) const{
+    const double sa = speed_of(a_own, a), sb = speed_of(!a_own, b);
+    return trick_room_ ? sa < sb : sa > sb;
+}
+
 double SmartPlayer::matchup(const Mon& mon) const{
     double score = 0;
     for (const int s : alive_foe_slots()){
         const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
         score += std::min(1.0, best_move(*dex_, mon, foe, context()).value) - std::min(1.0, best_move(*dex_, foe, mon, context()).value);
+        if (classic_) continue;
+        if (moves_before(true, mon, foe)) score += 0.12;
+        else if (moves_before(false, foe, mon)) score -= 0.12;
     }
     return score;
+}
+
+double SmartPlayer::entry_score(const Mon& mon) const{
+    const std::vector<int> foes = alive_foe_slots();
+    if (foes.empty()) return 0.3 + 0.2 * mon.hp;
+    double potential = 0, incoming = 0, speed = 0;
+    for (const int s : foes){
+        const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
+        potential = std::max(potential, std::min(1.0, best_move(*dex_, mon, foe, context()).value));
+        incoming += std::min(1.0, best_move(*dex_, foe, mon, context()).value);
+        if (moves_before(true, mon, foe)) speed += 1;
+        else if (moves_before(false, foe, mon)) speed -= 1;
+    }
+    const double arrive = std::min(1.0, 0.6 * incoming);
+    return potential + 0.1 * speed - 0.7 * arrive + 0.2 * mon.hp;
+}
+
+double SmartPlayer::death_chance(const Mon& me, int my_priority, bool only_faster) const{
+    if (only_faster && my_priority > 0) return 0.0;
+    double survive = 1.0;
+    for (const int s : alive_foe_slots()){
+        const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
+        if (only_faster && !moves_before(false, foe, me)) continue;
+        const double damage = best_move(*dex_, foe, me, context()).value;
+        const double p = damage >= me.hp ? 0.8 : damage >= 0.75 * me.hp ? 0.35 : 0.0;
+        survive *= 1.0 - 0.6 * p;
+    }
+    return 1.0 - survive;
+}
+
+bool SmartPlayer::just_arrived(int own_index) const{
+    const auto it = switched_in_.find(own_index);
+    if (it == switched_in_.end()) return turn_ <= 1;
+    return turn_ - it->second <= 1;
+}
+
+std::optional<std::string> SmartPlayer::consider_switch(const Request& request, size_t slot, double stay_value, std::vector<bool>& taken) const{
+    if (classic_ || std::any_of(taken.begin(), taken.end(), [](bool t){ return t; })) return std::nullopt;
+    if (!request.active[slot] || request.active[slot]->trapped) return std::nullopt;
+    const int index = own_active_[slot];
+    if (index < 0 || just_arrived(index) || alive_foe_slots().empty()) return std::nullopt;
+    const Mon& me = own_[static_cast<size_t>(index)];
+
+    int boosts = 0;
+    for (int stage : me.boosts) boosts += std::max(0, stage);
+    const double danger = death_chance(me, 0, false);
+    const double stay = stay_value * (1.0 - 0.6 * danger) - 0.35 * danger + 0.08 * boosts;
+
+    int best = -1;
+    double best_score = -1e9;
+    for (size_t j = 0; j < request.pokemon.size(); j++){
+        const SidePokemon& p = request.pokemon[j];
+        if (p.active || p.fainted || taken[j]) continue;
+        const int bench = own_index(p.species);
+        if (bench < 0) continue;
+        const double score = entry_score(own_[static_cast<size_t>(bench)]) - 0.25;
+        if (score > best_score){
+            best_score = score;
+            best = static_cast<int>(j);
+        }
+    }
+    if (best < 0 || best_score < 0.1 || best_score < stay + 0.2) return std::nullopt;
+    taken[static_cast<size_t>(best)] = true;
+    return "switch " + std::to_string(best + 1);
 }
 
 std::string SmartPlayer::choose(const Request& request){
@@ -287,7 +367,7 @@ std::string SmartPlayer::choose_team(const Request& request){
     if (!bring_.empty()){
         for (int i : bring_) order.push_back(i);
     }
-    else{
+    else if (classic_){
         std::vector<std::pair<double, int>> scored;
         for (size_t i = 0; i < own_.size(); i++){
             double score = 0;
@@ -299,6 +379,91 @@ std::string SmartPlayer::choose_team(const Request& request){
         }
         std::sort(scored.begin(), scored.end());
         for (size_t i = 0; i < scored.size() && i < 4; i++) order.push_back(scored[i].second);
+    }
+    else{
+        const size_t n = own_.size(), f = foes_.size();
+        std::vector<std::vector<double>> advantage(n, std::vector<double>(f, 0.0));
+        for (size_t i = 0; i < n; i++){
+            for (size_t j = 0; j < f; j++){
+                double a = std::min(1.0, best_move(*dex_, own_[i], foes_[j], context()).value) - std::min(1.0, best_move(*dex_, foes_[j], own_[i], context()).value);
+                if (own_[i].stats[5] > foes_[j].stats[5]) a += 0.1;
+                else if (own_[i].stats[5] < foes_[j].stats[5]) a -= 0.1;
+                advantage[i][j] = a;
+            }
+        }
+        const auto knows = [&](size_t i, std::initializer_list<const char*> ids){
+            return std::any_of(own_[i].moves.begin(), own_[i].moves.end(), [&](const std::string& m){ return in(m, ids); });
+        };
+        const auto is_mega = [&](size_t i){ return dex_->mega_forme(*own_[i].species, own_[i].item) != nullptr; };
+        const auto bonuses = [&](const std::vector<size_t>& group){
+            double bonus = 0;
+            int megas = 0;
+            bool speed = false, fake_out = false, redirect = false;
+            for (size_t i : group){
+                if (is_mega(i)) megas++;
+                speed = speed || knows(i, {"tailwind", "trickroom"});
+                fake_out = fake_out || knows(i, {"fakeout"});
+                redirect = redirect || knows(i, {"followme", "ragepowder"});
+            }
+            if (megas >= 1) bonus += 0.2 - 0.12 * (megas - 1);
+            return bonus + (speed ? 0.15 : 0.0) + (fake_out ? 0.1 : 0.0) + (redirect ? 0.06 : 0.0);
+        };
+        const auto coverage = [&](const std::vector<size_t>& group){
+            if (f == 0) return 0.0;
+            double total = 0;
+            for (size_t j = 0; j < f; j++){
+                double top = -1e9, second = -1e9;
+                for (size_t i : group){
+                    const double a = advantage[i][j];
+                    if (a > top){
+                        second = top;
+                        top = a;
+                    }
+                    else if (a > second) second = a;
+                }
+                total += top + (second > -1e8 ? 0.4 * second : 0.0);
+            }
+            return total / static_cast<double>(f);
+        };
+
+        const size_t take = std::min<size_t>(4, n);
+        std::vector<size_t> best_group;
+        double best_score = -1e9;
+        std::vector<size_t> group(take);
+        const auto search = [&](auto&& self, size_t start, size_t depth) -> void{
+            if (depth == take){
+                const double score = coverage(group) + bonuses(group);
+                if (score > best_score){
+                    best_score = score;
+                    best_group = group;
+                }
+                return;
+            }
+            for (size_t i = start; i < n; i++){
+                group[depth] = i;
+                self(self, i + 1, depth + 1);
+            }
+        };
+        search(search, 0, 0);
+
+        std::vector<size_t> lead;
+        double lead_score = -1e9;
+        for (size_t x = 0; x < best_group.size(); x++){
+            for (size_t y = x + 1; y < best_group.size(); y++){
+                const std::vector<size_t> pair{best_group[x], best_group[y]};
+                const double score = coverage(pair) + bonuses(pair) + (knows(pair[0], {"fakeout"}) || knows(pair[1], {"fakeout"}) ? 0.1 : 0.0);
+                if (score > lead_score){
+                    lead_score = score;
+                    lead = pair;
+                }
+            }
+        }
+        for (size_t i : lead) order.push_back(static_cast<int>(i));
+        std::vector<size_t> rest;
+        for (size_t i : best_group){
+            if (std::find(lead.begin(), lead.end(), i) == lead.end()) rest.push_back(i);
+        }
+        for (size_t i : rest) order.push_back(static_cast<int>(i));
     }
 
     // `order` is positions in our team; the request lists the Pokemon in the order the engine holds them
@@ -330,7 +495,8 @@ std::string SmartPlayer::choose_switches(const Request& request){
             if (p.active || p.fainted || taken[j]) continue;
             const int index = own_index(p.species);
             if (index < 0) continue;
-            const double score = matchup(own_[static_cast<size_t>(index)]) + 0.2 * p.hp_fraction();
+            const Mon& candidate = own_[static_cast<size_t>(index)];
+            const double score = classic_ ? matchup(candidate) + 0.2 * p.hp_fraction() : entry_score(candidate);
             if (score > best_score){
                 best_score = score;
                 best = static_cast<int>(j);
@@ -378,9 +544,8 @@ double SmartPlayer::protect_value(const Mon& me, size_t slot) const{
     double value = 0.9 * threat;
 
     const int index = own_active_[slot];
-    const auto fresh = switched_in_.find(index);
-    const bool just_arrived = fresh != switched_in_.end() && turn_ - fresh->second <= 1;
-    if (just_arrived || turn_ <= 1){
+    if (!classic_) value += 0.35 * death_chance(me, 0, false);
+    if (just_arrived(index)){
         for (const int s : alive_foe_slots()){
             const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
             if (std::find(foe.moves.begin(), foe.moves.end(), "fakeout") != foe.moves.end()){
@@ -398,6 +563,7 @@ double SmartPlayer::attack_value(const Mon& me, const MoveData& move, size_t slo
     const CalcContext base = context();
     const std::vector<int> foes = alive_foe_slots();
     if (foes.empty()) return 0.0;
+    if (!classic_ && (move.id == "fakeout" || move.id == "firstimpression") && !just_arrived(own_active_[slot])) return -1.0;
 
     const auto value_on = [&](int s, bool spread) -> std::pair<double, double>{
         const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
@@ -573,7 +739,8 @@ SmartPlayer::SlotChoice SmartPlayer::choose_slot(const Request& request, size_t 
 
         std::array<double, 2> trial = committed;
         int target = 0;
-        const double value = move->category == Category::Status ? support_value(me, *move, slot, request, target) : attack_value(me, *move, slot, request, trial, target);
+        double value = move->category == Category::Status ? support_value(me, *move, slot, request, target) : attack_value(me, *move, slot, request, trial, target);
+        if (!classic_ && move->category != Category::Status && value > 0) value *= 1.0 - 0.65 * death_chance(me, move->priority, true);
 
         std::string text = "move " + std::to_string(j + 1);
         if (request.active.size() > 1){
@@ -606,13 +773,21 @@ SmartPlayer::SlotChoice SmartPlayer::choose_slot(const Request& request, size_t 
 std::string SmartPlayer::choose_moves(const Request& request){
     std::vector<SlotChoice> choices;
     std::array<double, 2> committed{0, 0};
+    std::vector<bool> taken(request.pokemon.size(), false);
     for (size_t i = 0; i < request.active.size(); i++){
         const bool dead = i >= request.pokemon.size() || request.pokemon[i].fainted || request.pokemon[i].commanding;
         if (dead || !request.active[i]){
             choices.push_back({"pass", 0, 0, false});
             continue;
         }
-        choices.push_back(choose_slot(request, i, committed));
+        std::array<double, 2> trial = committed;
+        const SlotChoice stay = choose_slot(request, i, trial);
+        if (const auto swap = consider_switch(request, i, stay.value, taken)){
+            choices.push_back({*swap, 0, 0, false});
+            continue;
+        }
+        committed = trial;
+        choices.push_back(stay);
     }
 
     int mega_slot = -1;

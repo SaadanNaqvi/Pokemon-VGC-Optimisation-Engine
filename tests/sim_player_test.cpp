@@ -156,6 +156,123 @@ TEST(SimSmartPlayer, ForcedSwitchPicksTheBetterBenchPokemon){
     EXPECT_NE(choice.find(", pass"), std::string::npos) << choice;
 }
 
+namespace{
+    const Build kGrassOnly = build("Rillaboom", "assaultvest", "grassysurge", "adamant", {"grassyglide", "woodhammer"});
+    const Build kWater = build("Basculegion", "lifeorb", "adaptability", "adamant", {"aquajet", "wavecrash", "protect", "lastrespects"});
+
+    Request with_bench(const Dex& dex, const std::vector<Build>& active, const std::vector<Build>& bench){
+        Request r = move_request(*&dex, active);
+        for (const Build& b : bench) r.pokemon.push_back(side_pokemon(dex, b, false));
+        return r;
+    }
+
+    // Our side has been seen at turn 1 and it is now `turn`; nothing of ours arrived recently
+    void settle(Scene& scene, const Request& first, int turn){
+        (void)scene.player->choose(first);
+        scene.player->observe({"|turn|" + std::to_string(turn)});
+    }
+}
+
+TEST(SimSmartPlayer, FakeOutOnlyWorksTheFirstTurnOut){
+    REQUIRE_DEX(dex);
+    const Build opener = build("Incineroar", "sitrusberry", "intimidate", "careful", {"fakeout", "protect"});
+    const Build gentle = build("Sableye", "leftovers", "prankster", "calm", {"recover", "willowisp"});
+    const Build slow = build("Farigiraf", "sitrusberry", "armortail", "sassy", {"helpinghand", "trickroom"});
+    Scene scene(*dex, {opener, kRillaboom}, {gentle, slow});
+    const Request request = move_request(*dex, {opener, kRillaboom});
+    (void)scene.player->choose(request);
+    scene.foe_arrives("a", "Sableye");
+    scene.foe_arrives("b", "Farigiraf");
+    EXPECT_EQ(scene.player->choose(request).rfind("move 1", 0), 0u) << "turn 1 should open with Fake Out";
+
+    scene.player->observe({"|turn|6"});
+    const std::string later = scene.player->choose(request);
+    EXPECT_NE(later.rfind("move 1", 0), 0u) << later;
+}
+
+TEST(SimSmartPlayer, SwitchesOutOfABadMatchupToACounter){
+    REQUIRE_DEX(dex);
+    Scene scene(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit});
+    const Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
+    settle(scene, request, 5);
+    scene.foe_arrives("a", "Incineroar");
+
+    const std::string choice = scene.player->choose(request);
+    EXPECT_EQ(choice.rfind("switch 3", 0), 0u) << choice;
+    EXPECT_NE(choice.find(", move"), std::string::npos) << "the other Pokemon keeps attacking: " << choice;
+}
+
+TEST(SimSmartPlayer, ClassicNeverSwitchesOnItsOwn){
+    REQUIRE_DEX(dex);
+    auto classic = SmartPlayer::create(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit}, {}, true);
+    ASSERT_TRUE(classic);
+    const Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
+    (void)(*classic)->choose(request);
+    (*classic)->observe({"|turn|5", "|switch|p2a: Incineroar|Incineroar, L50, M|100/100"});
+    EXPECT_EQ((*classic)->choose(request).find("switch"), std::string::npos);
+}
+
+TEST(SimSmartPlayer, StaysInWhenItIsWinning){
+    REQUIRE_DEX(dex);
+    Scene scene(*dex, {kSneasler, kRillaboom, kWater}, {kKingambit, kIncineroar});
+    const Request request = with_bench(*dex, {kSneasler, kRillaboom}, {kWater});
+    settle(scene, request, 5);
+    scene.foe_arrives("a", "Kingambit");
+    scene.foe_arrives("b", "Incineroar");
+    EXPECT_EQ(scene.player->choose(request).find("switch"), std::string::npos);
+}
+
+TEST(SimSmartPlayer, DoesNotSwitchRightAfterArriving){
+    REQUIRE_DEX(dex);
+    Scene scene(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit});
+    const Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
+    (void)scene.player->choose(request);
+    scene.player->observe({"|turn|4", "|switch|p1a: Rillaboom|Rillaboom, L50, M|100/100", "|turn|5"});
+    scene.foe_arrives("a", "Incineroar");
+    EXPECT_NE(scene.player->choose(request).rfind("switch", 0), 0u);
+}
+
+TEST(SimSmartPlayer, TrappedPokemonCannotSwitch){
+    REQUIRE_DEX(dex);
+    Scene scene(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit});
+    Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
+    settle(scene, request, 5);
+    scene.foe_arrives("a", "Incineroar");
+    request.active[0]->trapped = true;
+    EXPECT_NE(scene.player->choose(request).rfind("switch", 0), 0u);
+}
+
+TEST(SimSmartPlayer, ProtectsWhenAFasterFoeWillKnockItOut){
+    REQUIRE_DEX(dex);
+    const Build weak = build("Rillaboom", "assaultvest", "grassysurge", "adamant", {"woodhammer", "protect"});
+    Scene scene(*dex, {weak, kKingambit}, {kSneasler, kIncineroar});
+    Request request = move_request(*dex, {weak, kKingambit});
+    request.pokemon[0] = side_pokemon(*dex, weak, true, 0.15);
+    settle(scene, request, 5);
+    scene.foe_arrives("a", "Sneasler");
+    scene.foe_arrives("b", "Incineroar");
+
+    const std::string choice = scene.player->choose(request);
+    EXPECT_EQ(choice.rfind("move 2", 0), 0u) << choice;
+}
+
+TEST(SimSmartPlayer, PreviewBringsTheAnswersToTheirTeam){
+    REQUIRE_DEX(dex);
+    const Build staraptor = build("Staraptor", "staraptite", "intimidate", "jolly", {"bravebird", "protect"});
+    const BuildTeam mine = {kRillaboom, kSneasler, kWater, kIncineroar, staraptor,
+        build("Pelipper", "sitrusberry", "drizzle", "bold", {"hurricane", "protect"})};
+    Request preview;
+    preview.team_preview = true;
+    preview.side_id = "p1";
+    for (const Build& b : mine) preview.pokemon.push_back(side_pokemon(*dex, b, false));
+
+    Scene scene(*dex, mine, {kKingambit, kIncineroar, kRillaboom});
+    const std::string choice = scene.player->choose(preview);
+    ASSERT_EQ(choice.size(), 9u) << choice;
+    EXPECT_NE(choice.find('2'), std::string::npos) << "Sneasler hits Kingambit four times over: " << choice;
+    EXPECT_NE(choice.find('3'), std::string::npos) << "Basculegion answers Incineroar: " << choice;
+}
+
 TEST(SimRandomPlayer, MakesWellFormedChoices){
     REQUIRE_DEX(dex);
     RandomPlayer random(7);
