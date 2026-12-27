@@ -16,16 +16,18 @@
 
 namespace{
     constexpr std::string_view kUsage =
-        "Usage: vgc_bring [--theirs FILE] [--mine sim/teams/final.json] [--games N] [--threads N] [--top N]\n"
+        "Usage: vgc_bring [--theirs FILE] [--mine sim/teams/final.json] [--games N] [--sim-top K] [--quick] [--threads N] [--top N]\n"
         "                 [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]\n"
         "Their team is a Showdown paste read from FILE, or from standard input when --theirs is left out\n"
         "(e.g. `pbpaste | build/vgc_bring`). With --games N every choice of four, and then every lead\n"
-        "pair, is also played N games in the simulator.";
+        "pair, is also played N games in the simulator. --sim-top K plays only the K best fours by calculator\n"
+        "score. --quick is --games 20 --sim-top 4, about 200 battles.";
 
     struct Options{
         std::string theirs;
         std::string mine = "sim/teams/final.json";
         int games = 0;
+        size_t sim_top = 0;
         unsigned threads = 0;
         size_t top = 5;
         std::string dex = "sim/generated/dex.json";
@@ -34,8 +36,13 @@ namespace{
 
     Result<Options> parse_args(int argc, char* argv[]){
         Options o;
+        bool quick = false;
         for (int i = 1; i < argc; i++){
             const std::string arg = argv[i];
+            if (arg == "--quick"){
+                quick = true;
+                continue;
+            }
             if (i + 1 >= argc || arg.rfind("--", 0) != 0) return std::unexpected(Error{ErrorCode::Parse, "bad argument " + arg + ". " + std::string(kUsage)});
             i++;
             const std::string value = argv[i];
@@ -43,15 +50,20 @@ namespace{
             else if (arg == "--mine") o.mine = value;
             else if (arg == "--dex") o.dex = value;
             else if (arg == "--engine") o.engine = value;
-            else if (arg == "--games" || arg == "--threads" || arg == "--top"){
+            else if (arg == "--games" || arg == "--threads" || arg == "--top" || arg == "--sim-top"){
                 char* end = nullptr;
                 const long n = std::strtol(value.c_str(), &end, 10);
                 if (value.empty() || *end != '\0' || n < 0) return std::unexpected(Error{ErrorCode::Parse, arg + " must be a non-negative integer, got '" + value + "'"});
                 if (arg == "--games") o.games = static_cast<int>(n);
                 else if (arg == "--threads") o.threads = static_cast<unsigned>(n);
+                else if (arg == "--sim-top") o.sim_top = static_cast<size_t>(n);
                 else o.top = static_cast<size_t>(n);
             }
             else return std::unexpected(Error{ErrorCode::Parse, "unknown option " + arg + ". " + std::string(kUsage)});
+        }
+        if (quick){
+            if (o.games == 0) o.games = 20;
+            if (o.sim_top == 0) o.sim_top = 4;
         }
         return o;
     }
@@ -154,11 +166,15 @@ namespace{
             std::cout << '\n';
         }
 
-        const size_t shown = std::min(o.top, plan.options.size());
+        std::cout << "\nBy calculator alone, bring: " << names(*mine, plan.options.front().order) << "  (leads " << (*mine)[static_cast<size_t>(plan.options.front().order[0])].species << " + " << (*mine)[static_cast<size_t>(plan.options.front().order[1])].species << ")\n" << std::flush;
+        const size_t shown = std::min(o.top, o.games > 0 && o.sim_top > 0 ? std::min(o.sim_top, plan.options.size()) : plan.options.size());
         if (o.games > 0){
             std::vector<BringOption*> all;
-            for (BringOption& option : plan.options) all.push_back(&option);
-            std::cout << "\nPlaying " << all.size() << " choices of four, " << o.games << " games each...\n";
+            for (BringOption& option : plan.options){
+                if (o.sim_top > 0 && all.size() >= o.sim_top) break;
+                all.push_back(&option);
+            }
+            std::cout << "\nPlaying " << all.size() << " choices of four, " << o.games << " games each...\n" << std::flush;
             if (auto r = play(*dex, o, *mine, *theirs, all); !r) return r;
             std::stable_sort(plan.options.begin(), plan.options.end(), [](const BringOption& a, const BringOption& b){ return a.wins / std::max(1, a.games) > b.wins / std::max(1, b.games); });
         }
@@ -181,7 +197,7 @@ namespace{
             }
             std::vector<BringOption*> pointers;
             for (BringOption& option : leads) pointers.push_back(&option);
-            std::cout << "\nTesting every lead pair of the best four, " << o.games << " games each...\n";
+            std::cout << "\nTesting every lead pair of the best four, " << o.games << " games each...\n" << std::flush;
             if (auto r = play(*dex, o, *mine, *theirs, pointers); !r) return r;
             std::stable_sort(leads.begin(), leads.end(), [](const BringOption& a, const BringOption& b){ return a.wins / std::max(1, a.games) > b.wins / std::max(1, b.games); });
             std::cout << "\nLead pairs:\n";

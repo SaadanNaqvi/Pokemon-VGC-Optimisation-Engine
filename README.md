@@ -148,10 +148,11 @@ Copy the opponent's team from Showdown (Export, or the open team sheet) and pipe
 ```
 pbpaste | build/vgc_bring                  # macOS; on Linux use xclip -o or wl-paste
 build/vgc_bring --theirs enemy.txt         # or save the paste to a file
-build/vgc_bring --theirs enemy.txt --games 40
+build/vgc_bring --theirs enemy.txt --quick      # about 200 battles, 20-30 seconds
+build/vgc_bring --theirs enemy.txt --games 40   # all 15 fours, then the lead pairs
 ```
 
-Without `--games` it uses the damage calculator only, so it answers instantly: your best answer to each of their Pokémon, and all 15 ways to pick four ranked. With `--games N` every choice of four, and then every lead pair of the best four, is played N games against their team in the simulator (about 600 games at 40, a minute or two). Use 60 or more if the top choices are close. `--mine FILE` uses a different team of yours.
+Without `--games` it uses the damage calculator only, so it answers instantly: your best answer to each of their Pokémon, and all 15 ways to pick four ranked. With `--games N` every choice of four, and then every lead pair of the best four, is played N games against their team in the simulator (about 600 games at 40, a minute or two). `--quick` plays only the 4 best fours by calculator score, 20 games each, for when time is short. Use 60 or more games if the top choices are close. `--mine FILE` uses a different team of yours.
 
 The calculator ignores things like Intimidate, Trick Room, Fake Out and Thunder Wave. The simulated games include them, so trust `--games` over the calculator when they disagree.
 
