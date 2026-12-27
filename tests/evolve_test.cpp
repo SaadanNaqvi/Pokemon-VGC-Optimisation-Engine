@@ -189,8 +189,8 @@ TEST(Match, CountsEveryGameAndBothSeats){
     ASSERT_TRUE(packed_b);
 
     MatchSpec spec;
-    spec.a = Seat{&a, &*packed_a, PlayerKind::Smart, {}};
-    spec.b = Seat{&b, &*packed_b, PlayerKind::Random, {}};
+    spec.a = Seat{&a, &*packed_a, PlayerKind::Smart, "", {}};
+    spec.b = Seat{&b, &*packed_b, PlayerKind::Random, "", {}};
     spec.games = 6;
     spec.seed = 5;
     MatchOptions options;
@@ -217,11 +217,11 @@ TEST(Match, ABrokenTeamFailsOnlyItsOwnSpec){
     const BuildTeam bad = b;
 
     MatchSpec good;
-    good.a = Seat{&a, &*packed_a, PlayerKind::Smart, {}};
-    good.b = Seat{&b, &*packed_b, PlayerKind::Smart, {}};
+    good.a = Seat{&a, &*packed_a, PlayerKind::Smart, "", {}};
+    good.b = Seat{&b, &*packed_b, PlayerKind::Smart, "", {}};
     good.games = 2;
     MatchSpec failing = good;
-    failing.b = Seat{&bad, &broken, PlayerKind::Random, {}};
+    failing.b = Seat{&bad, &broken, PlayerKind::Random, "", {}};
 
     MatchOptions options;
     options.showdown_dir = VGC_ENGINE_DIR;

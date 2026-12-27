@@ -86,9 +86,24 @@ namespace{
     }
 }
 
-Result<std::unique_ptr<SmartPlayer>> SmartPlayer::create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring, bool classic){
+Result<SmartFeatures> SmartFeatures::parse(const std::string& text){
+    if (text == "classic") return classic();
+    SmartFeatures f;
+    for (const std::string& part : split(text, ',')){
+        if (part.empty()) continue;
+        if (part == "noswitch") f.switching = false;
+        else if (part == "nodanger") f.danger = false;
+        else if (part == "nofakeout") f.fakeout = false;
+        else if (part == "nopreview") f.preview = false;
+        else if (part == "nospeed") f.speed = false;
+        else return std::unexpected(Error{ErrorCode::Parse, "unknown smart player feature '" + part + "' (use noswitch, nodanger, nofakeout, nopreview, nospeed, or classic)"});
+    }
+    return f;
+}
+
+Result<std::unique_ptr<SmartPlayer>> SmartPlayer::create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring, SmartFeatures features){
     std::unique_ptr<SmartPlayer> player(new SmartPlayer(dex));
-    player->classic_ = classic;
+    player->features_ = features;
     for (const Build& b : mine){
         auto mon = make_mon(dex, b);
         if (!mon) return std::unexpected(mon.error());
@@ -284,7 +299,7 @@ double SmartPlayer::matchup(const Mon& mon) const{
     for (const int s : alive_foe_slots()){
         const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
         score += std::min(1.0, best_move(*dex_, mon, foe, context()).value) - std::min(1.0, best_move(*dex_, foe, mon, context()).value);
-        if (classic_) continue;
+        if (!features_.speed) continue;
         if (moves_before(true, mon, foe)) score += 0.12;
         else if (moves_before(false, foe, mon)) score -= 0.12;
     }
@@ -326,7 +341,7 @@ bool SmartPlayer::just_arrived(int own_index) const{
 }
 
 std::optional<std::string> SmartPlayer::consider_switch(const Request& request, size_t slot, double stay_value, std::vector<bool>& taken) const{
-    if (classic_ || std::any_of(taken.begin(), taken.end(), [](bool t){ return t; })) return std::nullopt;
+    if (!features_.switching || std::any_of(taken.begin(), taken.end(), [](bool t){ return t; })) return std::nullopt;
     if (!request.active[slot] || request.active[slot]->trapped) return std::nullopt;
     const int index = own_active_[slot];
     if (index < 0 || just_arrived(index) || alive_foe_slots().empty()) return std::nullopt;
@@ -367,7 +382,7 @@ std::string SmartPlayer::choose_team(const Request& request){
     if (!bring_.empty()){
         for (int i : bring_) order.push_back(i);
     }
-    else if (classic_){
+    else if (!features_.preview){
         std::vector<std::pair<double, int>> scored;
         for (size_t i = 0; i < own_.size(); i++){
             double score = 0;
@@ -496,7 +511,7 @@ std::string SmartPlayer::choose_switches(const Request& request){
             const int index = own_index(p.species);
             if (index < 0) continue;
             const Mon& candidate = own_[static_cast<size_t>(index)];
-            const double score = classic_ ? matchup(candidate) + 0.2 * p.hp_fraction() : entry_score(candidate);
+            const double score = features_.speed ? entry_score(candidate) : matchup(candidate) + 0.2 * p.hp_fraction();
             if (score > best_score){
                 best_score = score;
                 best = static_cast<int>(j);
@@ -544,7 +559,7 @@ double SmartPlayer::protect_value(const Mon& me, size_t slot) const{
     double value = 0.9 * threat;
 
     const int index = own_active_[slot];
-    if (!classic_) value += 0.35 * death_chance(me, 0, false);
+    if (features_.danger) value += 0.35 * death_chance(me, 0, false);
     if (just_arrived(index)){
         for (const int s : alive_foe_slots()){
             const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
@@ -563,7 +578,7 @@ double SmartPlayer::attack_value(const Mon& me, const MoveData& move, size_t slo
     const CalcContext base = context();
     const std::vector<int> foes = alive_foe_slots();
     if (foes.empty()) return 0.0;
-    if (!classic_ && (move.id == "fakeout" || move.id == "firstimpression") && !just_arrived(own_active_[slot])) return -1.0;
+    if (features_.fakeout && (move.id == "fakeout" || move.id == "firstimpression") && !just_arrived(own_active_[slot])) return -1.0;
 
     const auto value_on = [&](int s, bool spread) -> std::pair<double, double>{
         const Mon& foe = foes_[static_cast<size_t>(foe_active_[static_cast<size_t>(s)])];
@@ -740,7 +755,7 @@ SmartPlayer::SlotChoice SmartPlayer::choose_slot(const Request& request, size_t 
         std::array<double, 2> trial = committed;
         int target = 0;
         double value = move->category == Category::Status ? support_value(me, *move, slot, request, target) : attack_value(me, *move, slot, request, trial, target);
-        if (!classic_ && move->category != Category::Status && value > 0) value *= 1.0 - 0.65 * death_chance(me, move->priority, true);
+        if (features_.danger && move->category != Category::Status && value > 0) value *= 1.0 - 0.65 * death_chance(me, move->priority, true);
 
         std::string text = "move " + std::to_string(j + 1);
         if (request.active.size() > 1){

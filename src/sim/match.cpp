@@ -17,7 +17,9 @@ namespace{
 
     Result<std::unique_ptr<Player>> make_player(const Dex& dex, const Seat& mine, const Seat& theirs, std::uint64_t seed){
         if (mine.kind == PlayerKind::Random) return std::make_unique<RandomPlayer>(seed);
-        auto smart = SmartPlayer::create(dex, *mine.team, *theirs.team, mine.bring, mine.kind == PlayerKind::Classic);
+        const auto features = SmartFeatures::parse(mine.variant);
+        if (!features) return std::unexpected(features.error());
+        auto smart = SmartPlayer::create(dex, *mine.team, *theirs.team, mine.bring, *features);
         if (!smart) return std::unexpected(smart.error());
         return std::unique_ptr<Player>(std::move(*smart));
     }

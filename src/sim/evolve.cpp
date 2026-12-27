@@ -347,8 +347,8 @@ namespace{
                 std::vector<MatchSpec> specs;
                 for (const Job& job : jobs){
                     MatchSpec spec;
-                    spec.a = Seat{&all_[job.who].team, &packed_[job.who], PlayerKind::Smart, {}};
-                    spec.b = Seat{&opponents_[static_cast<size_t>(job.opponent)], &opponent_packed_[static_cast<size_t>(job.opponent)], PlayerKind::Smart, {}};
+                    spec.a = Seat{&all_[job.who].team, &packed_[job.who], PlayerKind::Smart, "", {}};
+                    spec.b = Seat{&opponents_[static_cast<size_t>(job.opponent)], &opponent_packed_[static_cast<size_t>(job.opponent)], PlayerKind::Smart, "", {}};
                     spec.games = job.games;
                     spec.seed = static_cast<int>(rng_() % 1000000);
                     specs.push_back(std::move(spec));

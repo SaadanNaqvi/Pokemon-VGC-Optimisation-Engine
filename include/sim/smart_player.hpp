@@ -10,6 +10,23 @@
 #include "sim/calc.hpp"
 #include "sim/player.hpp"
 
+// Switches for the smart player's newer behaviours, so each can be measured on its own.
+// Text form: "" = everything on, "classic" = everything off (the first version of the bot), or
+// a comma list of "noswitch", "nodanger", "nofakeout", "nopreview", "nospeed".
+struct SmartFeatures{
+    bool switching = true; // switch out of bad matchups
+    bool danger = true;    // discount attacks that would not land before a knockout, Protect more when threatened
+    bool fakeout = true;   // Fake Out only on the first turn out
+    bool preview = true;   // choose the bring and leads as a group
+    bool speed = true;     // speed order in matchups and forced switches
+
+    [[nodiscard]]
+    static Result<SmartFeatures> parse(const std::string& text);
+
+    [[nodiscard]]
+    static SmartFeatures classic(){ return {false, false, false, false, false}; }
+};
+
 // Plays by expected damage. Both teams are known (Open Team Sheets in Reg M-D): every move is
 // scored by the damage it is expected to do to each target, with bonuses for knockouts, Fake Out,
 // protecting from big hits, setting Tailwind or Trick Room when behind on speed, and so on.
@@ -18,7 +35,7 @@
 class SmartPlayer : public Player{
     public:
         [[nodiscard]]
-        static Result<std::unique_ptr<SmartPlayer>> create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring = {}, bool classic = false);
+        static Result<std::unique_ptr<SmartPlayer>> create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring = {}, SmartFeatures features = {});
 
         void observe(const std::vector<std::string>& lines) override;
 
@@ -85,7 +102,7 @@ class SmartPlayer : public Player{
         void sync_with(const Request& request);
 
         const Dex* dex_;
-        bool classic_ = false;
+        SmartFeatures features_;
         std::vector<Mon> own_;
         std::vector<Mon> foes_;
         std::vector<int> bring_;

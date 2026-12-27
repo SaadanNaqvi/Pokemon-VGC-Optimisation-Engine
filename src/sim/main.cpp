@@ -16,8 +16,9 @@
 
 namespace{
     constexpr std::string_view kUsage =
-        "Usage: vgc_sim <team A.json> <team B.json> [--games N] [--threads N] [--a smart|classic|random] [--b smart|classic|random]\n"
+        "Usage: vgc_sim <team A.json> <team B.json> [--games N] [--threads N] [--a PLAYER] [--b PLAYER]\n"
         "               [--seed N] [--bring-a 0,1,2,3] [--bring-b 0,1,2,3] [--no-validate]\n"
+        "               PLAYER = smart | classic | random | smart:noswitch,nodanger,nofakeout,nopreview,nospeed (leave out any to turn it off)\n"
         "               [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]";
 
     struct Options{
@@ -31,6 +32,17 @@ namespace{
         std::string dex = "sim/generated/dex.json";
         std::string engine = "sim/vendor/pokemon-showdown";
     };
+
+    PlayerKind kind_of(const std::string& text){
+        return text.rfind("random", 0) == 0 ? PlayerKind::Random : PlayerKind::Smart;
+    }
+
+    // "classic" is the smart player with every newer behaviour off; "smart:noswitch" turns some off
+    std::string variant_of(const std::string& text){
+        if (text == "classic") return "classic";
+        const size_t colon = text.find(':');
+        return colon == std::string::npos ? "" : text.substr(colon + 1);
+    }
 
     Result<int> parse_int(std::string_view text, const char* what){
         int value = 0;
@@ -89,18 +101,16 @@ namespace{
             else return std::unexpected(Error{ErrorCode::Parse, "unknown option " + arg + ". " + std::string(kUsage)});
         }
         if (positional.size() != 2) return std::unexpected(Error{ErrorCode::Parse, "need two team files. " + std::string(kUsage)});
-        for (const std::string& kind : {o.kind_a, o.kind_b}){
-            if (kind != "smart" && kind != "classic" && kind != "random") return std::unexpected(Error{ErrorCode::Parse, "player must be smart, classic or random, got '" + kind + "'"});
+        for (const std::string& text : {o.kind_a, o.kind_b}){
+            const std::string kind = text.substr(0, text.find(':'));
+            if (kind != "smart" && kind != "classic" && kind != "random") return std::unexpected(Error{ErrorCode::Parse, "player must be smart, classic or random, got '" + text + "'"});
+            if (const auto f = SmartFeatures::parse(variant_of(text)); !f) return std::unexpected(f.error());
         }
         if (o.games < 1) return std::unexpected(Error{ErrorCode::Parse, "--games must be at least 1"});
         o.team_a = positional[0];
         o.team_b = positional[1];
         if (o.threads == 0) o.threads = std::max(1u, std::thread::hardware_concurrency());
         return o;
-    }
-
-    PlayerKind kind_of(const std::string& name){
-        return name == "smart" ? PlayerKind::Smart : name == "classic" ? PlayerKind::Classic : PlayerKind::Random;
     }
 
     Result<BuildTeam> load_team(const std::string& path){
@@ -139,8 +149,8 @@ namespace{
         }
 
         MatchSpec spec;
-        spec.a = Seat{&*team_a, &*packed_a, kind_of(o.kind_a), o.bring_a};
-        spec.b = Seat{&*team_b, &*packed_b, kind_of(o.kind_b), o.bring_b};
+        spec.a = Seat{&*team_a, &*packed_a, kind_of(o.kind_a), variant_of(o.kind_a), o.bring_a};
+        spec.b = Seat{&*team_b, &*packed_b, kind_of(o.kind_b), variant_of(o.kind_b), o.bring_b};
         spec.games = o.games;
         spec.seed = o.seed;
         MatchOptions match;

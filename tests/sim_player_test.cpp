@@ -204,12 +204,42 @@ TEST(SimSmartPlayer, SwitchesOutOfABadMatchupToACounter){
 
 TEST(SimSmartPlayer, ClassicNeverSwitchesOnItsOwn){
     REQUIRE_DEX(dex);
-    auto classic = SmartPlayer::create(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit}, {}, true);
+    auto classic = SmartPlayer::create(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit}, {}, SmartFeatures::classic());
     ASSERT_TRUE(classic);
     const Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
     (void)(*classic)->choose(request);
     (*classic)->observe({"|turn|5", "|switch|p2a: Incineroar|Incineroar, L50, M|100/100"});
     EXPECT_EQ((*classic)->choose(request).find("switch"), std::string::npos);
+}
+
+TEST(SimSmartPlayer, FeaturesParseFromText){
+    const auto all = SmartFeatures::parse("");
+    ASSERT_TRUE(all);
+    EXPECT_TRUE(all->switching && all->danger && all->fakeout && all->preview && all->speed);
+
+    const auto some = SmartFeatures::parse("noswitch,nodanger");
+    ASSERT_TRUE(some);
+    EXPECT_FALSE(some->switching);
+    EXPECT_FALSE(some->danger);
+    EXPECT_TRUE(some->fakeout);
+
+    const auto none = SmartFeatures::parse("classic");
+    ASSERT_TRUE(none);
+    EXPECT_FALSE(none->switching || none->danger || none->fakeout || none->preview || none->speed);
+
+    EXPECT_FALSE(SmartFeatures::parse("noswitching"));
+}
+
+TEST(SimSmartPlayer, SwitchingCanBeTurnedOffOnItsOwn){
+    REQUIRE_DEX(dex);
+    const auto features = SmartFeatures::parse("noswitch");
+    ASSERT_TRUE(features);
+    auto player = SmartPlayer::create(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit}, {}, *features);
+    ASSERT_TRUE(player);
+    const Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
+    (void)(*player)->choose(request);
+    (*player)->observe({"|turn|5", "|switch|p2a: Incineroar|Incineroar, L50, M|100/100"});
+    EXPECT_EQ((*player)->choose(request).find("switch"), std::string::npos);
 }
 
 TEST(SimSmartPlayer, StaysInWhenItIsWinning){

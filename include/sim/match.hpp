@@ -8,13 +8,13 @@
 #include "sim/build.hpp"
 #include "sim/dex.hpp"
 
-// Classic is the first version of the smart player, for measuring the current one against
-enum class PlayerKind{ Smart, Classic, Random };
+enum class PlayerKind{ Smart, Random };
 
 struct Seat{
     const BuildTeam* team = nullptr;
     const std::string* packed = nullptr;
     PlayerKind kind = PlayerKind::Smart;
+    std::string variant; // SmartFeatures text, e.g. "classic" or "noswitch,nodanger"
     std::vector<int> bring;
 };
 
