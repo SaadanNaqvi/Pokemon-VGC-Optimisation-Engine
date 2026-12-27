@@ -1,5 +1,6 @@
-# Pokemon-VGC-Optimisation-Engine
-C++ engine for competitive Pokémon VGC team optimisation!
+# Pokemon VGC Optimisation Engine
+
+A C++ tool that looks for a strong team in Pokémon Champions VGC (Regulation M-D, Bo3). It scrapes Showdown replays, works out what the meta looks like, then plays thousands of battles on Showdown's own engine to find teams nobody has played yet.
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-8b5cf6"></a>
@@ -16,43 +17,173 @@ C++ engine for competitive Pokémon VGC team optimisation!
   <img alt="data" src="https://img.shields.io/badge/data-Showdown%20replays-8b5cf6">
 </p>
 
+## The team I'm playing
 
-Build: cmake -S . -B build (Need to do once)
+Found by the evolutionary search, then picked from ten candidates by a round-robin. It is in [sim/teams/final.json](sim/teams/final.json), so you can play it with `vgc_sim`.
 
+| Pokémon | Item | Ability | Nature | Moves | Stat points (HP/Atk/Def/SpA/SpD/Spe) |
+|---|---|---|---|---|---|
+| Archaludon | Assault Vest | Stamina | Calm | Dragon Pulse, Electro Shot, Flash Cannon, Protect | 32 / 0 / 0 / 2 / 32 / 0 |
+| Ceruledge | Grassy Seed | Flash Fire | Adamant | Bitter Blade, Ally Switch, Shadow Sneak, Swords Dance | 2 / 32 / 0 / 0 / 0 / 32 |
+| Regidrago | Choice Scarf | Dragon's Maw | Modest | Draco Meteor, Dragon Energy, Dragon Pulse, Earth Power | 2 / 0 / 0 / 32 / 0 / 32 |
+| Arcanine-Hisui | Focus Sash | Rock Head | Jolly | Extreme Speed, Flare Blitz, Head Smash, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
+| Politoed | Mystic Water | Drizzle | Modest | Ice Beam, Muddy Water, Protect, Weather Ball | 2 / 0 / 0 / 32 / 0 / 32 |
+| Ninetales-Alola | Never-Melt Ice | Snow Warning | Modest | Blizzard, Encore, Freeze-Dry, Protect | 2 / 0 / 0 / 32 / 0 / 32 |
 
-run to build: cmake --build build
+Nothing on it holds a Mega Stone. The stat points follow a simple rule (offensive builds max their attack stat and Speed, bulky builds max HP and a defence), so they are a starting point and not a tuned result.
 
+**Why this one and not the highest scorer.** Ten finalists from five search runs played each other, 100 games per pairing:
 
-## Phase 1: Data Acquisition
-Scraped 8583 replays metaday and their replays!
+| Team | Average win rate | Worst matchup |
+|---|---|---|
+| Dragapult, Politoed, Ceruledge, Charizard, Regidrago, Staraptor | 81.0% | 0% |
+| **Archaludon, Ceruledge, Regidrago, Arcanine-Hisui, Politoed, Ninetales-Alola** | **75.7%** | **38%** |
+| Regidrago, Incineroar, Tyranitar, Terrakion, Primarina, Sneasler | 64.7% | 13% |
 
-## Phase 2: Analyses
+The first team has the best average but loses 100 games out of 100 to one of the other finalists. The chosen team has no matchup below 38%, so it has no hard counter among the candidates.
 
-### Scorer:
-Scroing A Specific Pokemon:
-![Scroing A Specific Pokemon](docs/img/scorer_result.png)
+These numbers say how the team does against this simulator's bot, not against people. I haven't played it on the ladder yet. See [What this doesn't tell you](#what-this-doesnt-tell-you).
 
-## Phase 3: Simulation
-Battles run on Pokémon Showdown's own engine ([smogon/pokemon-showdown](https://github.com/smogon/pokemon-showdown), pinned in `sim/setup.sh`) as a child process. Everything that decides moves is C++ in `src/sim/`: the damage calculator, stat-point spreads, and the players.
+## How it works
 
-One-time setup (needs Node 22 and git; clones and builds the engine, then dumps its data to `sim/generated/dex.json`):
+1. **Data.** `data_acq` pulls the Reg M-D roster and Showdown's public replays, and parses them into one `battles.json`.
+2. **Analysis.** `vgc_analysis` turns that into usage, win rates with confidence intervals, the most common sets, pair synergy, a matchup matrix, a team scorer, a beam search, and a bring-4 chooser.
+3. **Simulation.** `vgc_sim` plays two teams against each other. The battles run on Showdown's real engine as a child process. Everything that picks moves (damage calculator, stat points, the players) is C++.
+4. **Evolution.** `vgc_evolve` breeds teams from the sets seen in the data and tests them in the simulator, which is how the team above was found.
 
-    cd sim && npm run setup
+### Reg M-D rules the code enforces
 
-Play two teams against each other (each team is a JSON array of builds, see `sim/teams/`):
+- Bring 4 of 6. One Mega Evolution per battle, though a team can carry several stones.
+- Species clause and item clause.
+- Level 50, and Champions stat points: 66 in total, at most 32 in one stat.
+- Only the 293 species in the regulation roster are used, and each team is checked with Showdown's own validator before it plays.
 
-    build/vgc_sim sim/teams/example_a.json sim/teams/example_b.json --games 100
-    build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --games 100 --b random
+## What I found along the way
 
-Players are `smart` (expected damage, KO and Protect logic, Mega, Tailwind and Trick Room; speed-aware; switches out of bad matchups; picks its four by strength with a coverage tie-break; Fake Out only on the first turn out; `smart:danger` adds an experimental knockout-awareness that measured worse on glass-cannon teams), `classic` (the first version of the bot, no voluntary switching, kept to measure `smart` against) or `random`. To check the bot is actually better on your machine, put one team on both sides so only the player differs:
+These are the problems that mattered, because they changed the results.
 
-    build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --a smart --b classic --games 200
+**A new bot that looked better and wasn't.** I added switching, speed awareness, a smarter team preview and "will I be knocked out first" logic to the player. Against the original bot on the same team it won 56.7% on one team and 3.7% on another (a team of fast, hard hitters). Switching each feature on and off one at a time showed two of them were responsible: the knockout logic (27% on its own) and the team preview (15% on its own). The knockout logic is now off by default, and the preview ranks by strength like the old one. The shipped bot ties the original on both teams (52.0% and 48.3%, intervals around 50%). It is not better in that test, only not worse.
 
-Above 50% (with the interval clear of it) means the newer bot is stronger. Seats alternate every game, and `--bring-a 0,1,2,3` fixes which four are brought.
+**A fixed set of opponents stops teaching anything.** With the same six opponents the population averaged about 90% by generation 3, so the search couldn't tell a good team from a great one. The gauntlet now adapts: each generation the leader joins as a champion, a team from a different family joins too, and original opponents that the population beats 9 games in 10 are retired. Win rates fell to a range where they separate teams.
 
-Evolve teams nobody has played (needs `data/battles.json`, runs in the Nix shell like everything else):
+**Per-run win rates can't be compared across runs.** Seed 1 reported 96% against its own gauntlet. In the round-robin its teams scored 27% and 25%, because that gauntlet was made of teams it had evolved itself. Only the round-robin is a fair comparison.
 
-    build/vgc_evolve                      # about 6 minutes: 24 teams, 8 generations
-    build/vgc_evolve --population 40 --generations 15 --games 6 --seed 3
+**Team strength is not transitive.** One finalist beat a second 100 games to 0 and lost to a third 0 to 100. With results this lopsided, "the best team" depends on which opponents you test against, so the pick is the team without a hard counter, not the one with the top average.
 
-It builds a gauntlet of strong meta teams, starts from random legal teams (species picked by usage, a quarter of the picks uniformly at random), and each generation re-tests the leaders and breeds children by mutation and crossover (swap a Pokémon, build, move, item, ability or nature, always within what the data has seen on that species). The gauntlet adapts: each generation the leader (and the best team from a different family) joins it as a champion, and seed teams the population beats nine games in ten are retired (two stay as anchors), so the opposition gets harder as the teams improve. Only the 293 species in the Reg M-D roster (`data/regulation_mons.json`) are used, and every team is checked by Showdown's own format validator before it plays; refused teams are counted and dropped. The finalists play a longer round and are ranked by the low end of their win interval against the final gauntlet. Results land in `sim/generated/evolved/`: `team_N.json` (playable with `vgc_sim`), `gauntlet_N.json`, `opponents.json` (every opponent used) and `history.jsonl`, one row per team tried with its record against each opponent (by index into `opponents.json`), which is the training data for a later learned evaluator.
+## What this doesn't tell you
+
+- The bot knows the opponent's exact team and sets, never reads Protect, and plans one turn at a time. Teams that win here may rely on things a person would play around.
+- Stat points come from a fixed rule and are not searched.
+- The rules come from fan guides and the Showdown format. I didn't check them against an official source.
+- The data comes from public ladder replays. Only replays with open team sheets give exact sets, and that is a minority of the games.
+
+## Getting started
+
+You need [Nix](https://nixos.org/download) with flakes, `git`, and Node 22 (the Nix shell doesn't include Node). The Nix shell provides the compiler, CMake, cpr, nlohmann_json and GoogleTest.
+
+```
+git clone https://github.com/SaadanNaqvi/Pokemon-VGC-Optimisation-Engine
+cd Pokemon-VGC-Optimisation-Engine
+nix develop
+cmake -S . -B build
+cmake --build build -j
+cd sim && npm run setup && cd ..
+ctest --test-dir build
+```
+
+`npm run setup` clones Showdown at a pinned commit into `sim/vendor/`, builds it, and dumps its data to `sim/generated/dex.json`. It needs internet and takes a few minutes. Showdown's npm package is too old for Champions, which is why it is cloned.
+
+### Get the data
+
+`data/` is not in the repo, so every fresh clone has to build it:
+
+```
+build/data_acq regulation                           # the legal roster
+build/data_acq showdown --limit 15000 --threads 6   # newest 15k replays
+build/data_acq parse                                # builds data/battles.json
+```
+
+Searching and downloading is slow and Showdown rate limits it, so start with `--limit`. Downloads can be interrupted and resumed. `--min-rating R` skips lower-rated games, and leaving `--limit` out downloads everything the search finds. `build/data_acq all` runs all three steps with no limit.
+
+Check it worked:
+
+```
+build/vgc_analysis usage | head
+```
+
+### Look at the meta
+
+```
+build/vgc_analysis usage                  # team / brought / lead / Mega rate / win rate per Pokémon
+build/vgc_analysis matchups               # who beats who
+build/vgc_analysis sets Sneasler          # the most common builds of one Pokémon
+build/vgc_analysis pairs                  # which pairs do better together than apart
+build/vgc_analysis score Sneasler Kingambit Rillaboom
+build/vgc_analysis search Sneasler        # best team the scorer can build around Sneasler
+build/vgc_analysis bring <your 6> vs <their 6>
+```
+
+![Scoring a specific Pokémon](docs/img/scorer_result.png)
+
+### Play two teams against each other
+
+A team is a JSON array of builds. See [sim/teams/](sim/teams/) for examples.
+
+```
+build/vgc_sim sim/teams/final.json sim/teams/example_a.json --games 200
+```
+
+Options: `--a` and `--b` pick the player (`smart`, `classic` or `random`), `--bring-a 0,1,2,3` fixes which four are brought, `--threads N`, `--seed N`, and `--no-validate` skips the legality check. Seats swap every game, and the output gives a 95% Wilson interval.
+
+`classic` is the first version of the bot, kept so the newer one has something to be measured against. To test the bot yourself, put one team on both sides so only the player differs:
+
+```
+build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --a smart --b classic --games 300
+```
+
+### Search for teams
+
+```
+build/vgc_evolve --seed 1 --population 32 --generations 12 --games 4 --final-games 40 --out sim/generated/evolved_s1
+```
+
+That took about 25 minutes on a 16-thread PC and played roughly 13,000 games. The output folder gets `team_1.json` to `team_5.json` (best first), the opponents it used, and `history.jsonl`, one row per team tried with its record against each opponent.
+
+The search is random, so run several seeds and compare the winners with the round-robin script:
+
+```
+scripts/pick_team.sh 100 2 sim/generated/evolved_s1 sim/generated/evolved_s2 sim/generated/evolved_s3
+```
+
+It plays the top teams of each run against each other and prints each team's average win rate and its worst matchup. Use the worst matchup as a tie-breaker.
+
+## Repository layout
+
+```
+src/common, include/common    shared types, battle parser, JSON helpers
+src/data_acq                  roster and replay scrapers, replay parser
+src/analysis                  usage, sets, pairs, scorer, search, bring selection
+src/sim                       dex, damage calc, stat points, players, engine process, evolve
+sim/                          Showdown setup script, example teams, final team
+scripts/pick_team.sh          round-robin between teams from several runs
+docs/                         planning notes
+tests/                        about 220 GoogleTest tests
+```
+
+## Tests
+
+```
+ctest --test-dir build
+```
+
+The tests that start the Showdown engine skip themselves if it isn't installed.
+
+## Not done yet
+
+- A stronger bot: it never predicts Protect and doesn't plan more than one turn ahead.
+- Searching stat-point spreads instead of using the rule.
+- Training a small model on `history.jsonl` to score teams without battles. The data format is already there.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

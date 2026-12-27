@@ -1,0 +1,8 @@
+[
+  {"species": "Archaludon", "item": "assaultvest", "ability": "stamina", "nature": "calm", "moves": ["dragonpulse", "electroshot", "flashcannon", "protect"]},
+  {"species": "Ceruledge", "item": "grassyseed", "ability": "flashfire", "nature": "adamant", "moves": ["bitterblade", "allyswitch", "shadowsneak", "swordsdance"]},
+  {"species": "Regidrago", "item": "choicescarf", "ability": "dragonsmaw", "nature": "modest", "moves": ["dracometeor", "dragonenergy", "dragonpulse", "earthpower"]},
+  {"species": "Arcanine-Hisui", "item": "focussash", "ability": "rockhead", "nature": "jolly", "moves": ["extremespeed", "flareblitz", "headsmash", "protect"]},
+  {"species": "Politoed", "item": "mysticwater", "ability": "drizzle", "nature": "modest", "moves": ["icebeam", "muddywater", "protect", "weatherball"]},
+  {"species": "Ninetales-Alola", "item": "nevermeltice", "ability": "snowwarning", "nature": "modest", "moves": ["blizzard", "encore", "freezedry", "protect"]}
+]
