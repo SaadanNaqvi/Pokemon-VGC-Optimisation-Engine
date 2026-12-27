@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <atomic>
+#include <mutex>
 #include <chrono>
 #include <cpr/cpr.h>
 #include <ctime>
@@ -214,7 +216,7 @@ namespace {
 
 }
 
-Result<void> run_showdown_scraper(int max_pages_per_format) {
+Result<void> run_showdown_scraper(int max_pages_per_format, const ScrapeOptions& options) {
     std::error_code ec;
     fs::create_directories(kReplayDir, ec);
     if (ec) return std::unexpected(Error{ErrorCode::Io, std::string("cannot create ") + kReplayDir + ": " + ec.message()});
@@ -241,26 +243,40 @@ Result<void> run_showdown_scraper(int max_pages_per_format) {
     if (auto r = save_metadata(all, kMetadataPath); !r) return std::unexpected(r.error());
     std::cout << "Metadata: " << all.size() << " replays (" << all.size() - before_count << " new)\n";
 
-    size_t todo = 0;
+    std::vector<const ReplayEntry*> queue;
     for (const auto& e : all) {
-        if (!on_disk(replay_path(e.id))) todo++;
+        if (on_disk(replay_path(e.id))) continue;
+        if (options.min_rating > 0 && e.rating < options.min_rating) continue;
+        queue.push_back(&e);
+        if (options.limit > 0 && queue.size() >= options.limit) break;
     }
-    std::cout << "Downloading " << todo << " replays...\n";
+    const size_t todo = queue.size();
+    const unsigned threads = static_cast<unsigned>(std::max(1, options.threads));
+    std::cout << "Downloading " << todo << " replays on " << threads << " threads...\n";
 
-    size_t done = 0, failed = 0;
-    for (const auto& e : all) {
-        const bool had = on_disk(replay_path(e.id));
-        if (auto r = download_replay(e.id); r) {
-            if (!had) {
-                done++;
+    std::atomic<size_t> next{0}, done{0}, failed{0};
+    std::mutex print_mutex;
+    const auto worker = [&]() {
+        while (true) {
+            const size_t i = next.fetch_add(1);
+            if (i >= queue.size()) return;
+            if (auto r = download_replay(queue[i]->id); r) {
+                const size_t n = done.fetch_add(1) + 1;
                 pause(kDownloadDelay);
-                if (done % 100 == 0) std::cout << "  " << done << "/" << todo << '\n';
+                if (n % 100 == 0) {
+                    std::lock_guard<std::mutex> lock(print_mutex);
+                    std::cout << "  " << n << "/" << todo << '\n' << std::flush;
+                }
+            } else {
+                failed.fetch_add(1);
+                std::lock_guard<std::mutex> lock(print_mutex);
+                std::cerr << queue[i]->id << ": " << r.error().message << '\n';
             }
-        } else {
-            std::cerr << e.id << ": " << r.error().message << '\n';
-            failed++;
         }
-    }
+    };
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < threads; t++) pool.emplace_back(worker);
+    for (std::thread& t : pool) t.join();
 
     std::cout << "Downloaded " << done << " replays, " << failed << " failed.\n";
     return {};

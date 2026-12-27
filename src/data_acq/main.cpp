@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <charconv>
 #include <iostream>
 #include <string_view>
@@ -8,7 +9,7 @@
 #include "data_acq/showdown_scraper.hpp"
 
 namespace{
-    constexpr std::string_view kUsage = "Usage: data_acq [regulation|showdown [max_pages]|parse|all]";
+    constexpr std::string_view kUsage = "Usage: data_acq [regulation | showdown [max_pages] [--threads N] [--limit N] [--min-rating R] | parse | all]";
 
     [[nodiscard]]
     Result<int> parse_page_limit(std::string_view text) {
@@ -27,12 +28,24 @@ namespace{
 
         if (cmd == "showdown") {
             int max_pages = 0;
-            if (argc > 2) {
-                const auto limit = parse_page_limit(argv[2]);
-                if (!limit) return std::unexpected(limit.error());
-                max_pages = *limit;
+            ScrapeOptions options;
+            for (int i = 2; i < argc; i++) {
+                const std::string_view arg = argv[i];
+                if (arg.rfind("--", 0) != 0) {
+                    const auto limit = parse_page_limit(arg);
+                    if (!limit) return std::unexpected(limit.error());
+                    max_pages = *limit;
+                    continue;
+                }
+                if (i + 1 >= argc) return std::unexpected(Error{ErrorCode::Parse, std::string(arg) + " needs a value. " + std::string(kUsage)});
+                const auto value = parse_page_limit(argv[++i]);
+                if (!value) return std::unexpected(value.error());
+                if (arg == "--threads") options.threads = std::max(1, *value);
+                else if (arg == "--limit") options.limit = static_cast<size_t>(*value);
+                else if (arg == "--min-rating") options.min_rating = *value;
+                else return std::unexpected(Error{ErrorCode::Parse, "unknown option " + std::string(arg) + ". " + std::string(kUsage)});
             }
-            return run_showdown_scraper(max_pages);
+            return run_showdown_scraper(max_pages, options);
         }
 
         if (cmd == "all") {
