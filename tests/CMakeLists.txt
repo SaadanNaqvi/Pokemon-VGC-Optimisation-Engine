@@ -18,6 +18,7 @@ add_executable(vgc_tests
     sim_player_test.cpp
     sim_battle_test.cpp
     evolve_test.cpp
+    bring_tool_test.cpp
     wilson_test.cpp
     battle_text_test.cpp
     util_test.cpp

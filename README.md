@@ -120,7 +120,7 @@ build/vgc_analysis sets Sneasler          # the most common builds of one Pokém
 build/vgc_analysis pairs                  # which pairs do better together than apart
 build/vgc_analysis score Sneasler Kingambit Rillaboom
 build/vgc_analysis search Sneasler        # best team the scorer can build around Sneasler
-build/vgc_analysis bring <your 6> vs <their 6>
+build/vgc_analysis bring <your 6> vs <their 6>   # from ladder history; vgc_bring below uses the calculator and the simulator
 ```
 
 ![Scoring a specific Pokémon](docs/img/scorer_result.png)
@@ -140,6 +140,20 @@ Options: `--a` and `--b` pick the player (`smart`, `classic` or `random`), `--br
 ```
 build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --a smart --b classic --games 300
 ```
+
+### Pick your four against a team
+
+Copy the opponent's team from Showdown (Export, or the open team sheet) and pipe it in. Your own team is read from `sim/teams/final.json`:
+
+```
+pbpaste | build/vgc_bring                  # macOS; on Linux use xclip -o or wl-paste
+build/vgc_bring --theirs enemy.txt         # or save the paste to a file
+build/vgc_bring --theirs enemy.txt --games 40
+```
+
+Without `--games` it uses the damage calculator only, so it answers instantly: your best answer to each of their Pokémon, and all 15 ways to pick four ranked. With `--games N` every choice of four, and then every lead pair of the best four, is played N games against their team in the simulator (about 600 games at 40, a minute or two). Use 60 or more if the top choices are close. `--mine FILE` uses a different team of yours.
+
+The calculator ignores things like Intimidate, Trick Room, Fake Out and Thunder Wave. The simulated games include them, so trust `--games` over the calculator when they disagree.
 
 ### Search for teams
 
@@ -163,7 +177,7 @@ It plays the top teams of each run against each other and prints each team's ave
 src/common, include/common    shared types, battle parser, JSON helpers
 src/data_acq                  roster and replay scrapers, replay parser
 src/analysis                  usage, sets, pairs, scorer, search, bring selection
-src/sim                       dex, damage calc, stat points, players, engine process, evolve
+src/sim                       dex, damage calc, stat points, players, engine process, evolve, bring tool
 sim/                          Showdown setup script, example teams, final team
 scripts/pick_team.sh          round-robin between teams from several runs
 docs/                         planning notes
