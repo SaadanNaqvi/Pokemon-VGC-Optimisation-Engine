@@ -17,13 +17,14 @@ add_executable(vgc_tests
     sim_protocol_test.cpp
     sim_player_test.cpp
     sim_battle_test.cpp
+    evolve_test.cpp
     wilson_test.cpp
     battle_text_test.cpp
     util_test.cpp
     battle_parser_test.cpp
     battle_loader_test.cpp
 )
-target_link_libraries(vgc_tests PRIVATE vgc_analysis_lib vgc_sim_lib GTest::gtest_main)
+target_link_libraries(vgc_tests PRIVATE vgc_analysis_lib vgc_sim_lib vgc_evolve_lib GTest::gtest_main)
 target_compile_definitions(vgc_tests PRIVATE
     VGC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
     VGC_DEX_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../sim/generated/dex.json"

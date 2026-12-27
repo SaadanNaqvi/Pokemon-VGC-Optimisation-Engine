@@ -82,6 +82,7 @@ add_library(vgc_sim_lib STATIC
     src/sim/random_player.cpp
     src/sim/smart_player.cpp
     src/sim/battle.cpp
+    src/sim/match.cpp
 )
 target_include_directories(vgc_sim_lib PUBLIC include)
 target_link_libraries(vgc_sim_lib PUBLIC vgc_common)
@@ -89,6 +90,17 @@ target_link_libraries(vgc_sim_lib PUBLIC vgc_common)
 find_package(Threads REQUIRED)
 add_executable(vgc_sim src/sim/main.cpp)
 target_link_libraries(vgc_sim PRIVATE vgc_sim_lib vgc_analysis_lib Threads::Threads)
+
+# Evolutionary team search: builds teams from the analysis data and tests them in the simulator
+add_library(vgc_evolve_lib STATIC
+    src/sim/team_pool.cpp
+    src/sim/evolve.cpp
+)
+target_include_directories(vgc_evolve_lib PUBLIC include)
+target_link_libraries(vgc_evolve_lib PUBLIC vgc_sim_lib vgc_analysis_lib Threads::Threads)
+
+add_executable(vgc_evolve src/sim/evolve_main.cpp)
+target_link_libraries(vgc_evolve PRIVATE vgc_evolve_lib)
 
 
 # Tests
@@ -102,7 +114,7 @@ endif()
 # Compiler warnings
 option(VGC_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
-foreach(tgt vgc_engine vgc_common data_acq vgc_analysis_lib vgc_analysis vgc_sim_lib vgc_sim)
+foreach(tgt vgc_engine vgc_common data_acq vgc_analysis_lib vgc_analysis vgc_sim_lib vgc_sim vgc_evolve_lib vgc_evolve)
     target_compile_options(${tgt} PRIVATE
         -Wall -Wextra -Wpedantic
         -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wnull-dereference

@@ -55,6 +55,7 @@ Result<BattleResult> run_battle(const std::string& packed_a, const std::string& 
         if (message.kind == EngineMessage::Kind::Update){
             const std::vector<std::string> lines = public_lines(message.lines);
             for (const std::string& line : lines){
+                if (debug && !line.empty()) std::cerr << "   " << line << '\n';
                 if (line.rfind("|turn|", 0) == 0) result.turns = std::stoi(line.substr(6));
                 else if (line.rfind("|win|", 0) == 0){
                     result.winner = line.substr(5) == kNames[0] ? 0 : 1;

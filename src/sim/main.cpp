@@ -10,6 +10,7 @@
 
 #include "analysis/wilson.hpp"
 #include "sim/battle.hpp"
+#include "sim/match.hpp"
 #include "sim/engine_process.hpp"
 #include "sim/smart_player.hpp"
 
@@ -109,18 +110,6 @@ namespace{
         }
     }
 
-    Result<std::unique_ptr<Player>> make_player(const std::string& kind, const Dex& dex, const BuildTeam& mine, const BuildTeam& theirs, const std::vector<int>& bring, std::uint64_t seed){
-        if (kind == "random") return std::make_unique<RandomPlayer>(seed);
-        auto smart = SmartPlayer::create(dex, mine, theirs, bring);
-        if (!smart) return std::unexpected(smart.error());
-        return std::unique_ptr<Player>(std::move(*smart));
-    }
-
-    struct Tally{
-        int wins_a = 0, wins_b = 0, ties = 0, timeouts = 0, invalid = 0, turns = 0;
-        int units = 0;
-    };
-
     Result<void> run(int argc, char* argv[]){
         const auto parsed = parse_args(argc, argv);
         if (!parsed) return std::unexpected(parsed.error());
@@ -145,53 +134,19 @@ namespace{
             std::cout << "both teams are legal in " << battle.format_id << '\n';
         }
 
-        std::atomic<int> next{0};
-        std::mutex mutex;
-        Tally tally;
-        std::optional<Error> failure;
-
-        const auto worker = [&](){
-            while (true){
-                const int game = next.fetch_add(1);
-                if (game >= o.games) return;
-                {
-                    std::lock_guard<std::mutex> lock(mutex);
-                    if (failure) return;
-                }
-
-                // A plays the first seat in even games and the second in odd ones
-                const bool a_first = game % 2 == 0;
-                const auto pa = make_player(o.kind_a, *dex, *team_a, *team_b, o.bring_a, static_cast<std::uint64_t>(o.seed) * 1000 + static_cast<std::uint64_t>(game) * 2);
-                const auto pb = make_player(o.kind_b, *dex, *team_b, *team_a, o.bring_b, static_cast<std::uint64_t>(o.seed) * 1000 + static_cast<std::uint64_t>(game) * 2 + 1);
-                if (!pa || !pb){
-                    std::lock_guard<std::mutex> lock(mutex);
-                    failure = !pa ? pa.error() : pb.error();
-                    return;
-                }
-
-                BattleOptions options = battle;
-                options.seed = o.seed + game;
-                const auto result = a_first ? run_battle(*packed_a, *packed_b, **pa, **pb, options) : run_battle(*packed_b, *packed_a, **pb, **pa, options);
-
-                std::lock_guard<std::mutex> lock(mutex);
-                if (!result){
-                    failure = result.error();
-                    return;
-                }
-                tally.turns += result->turns;
-                tally.invalid += result->invalid_choices;
-                if (result->timed_out) tally.timeouts++;
-                else if (result->winner < 0) tally.ties++;
-                else if ((result->winner == 0) == a_first) tally.wins_a++;
-                else tally.wins_b++;
-            }
-        };
+        MatchSpec spec;
+        spec.a = Seat{&*team_a, &*packed_a, o.kind_a == "smart" ? PlayerKind::Smart : PlayerKind::Random, o.bring_a};
+        spec.b = Seat{&*team_b, &*packed_b, o.kind_b == "smart" ? PlayerKind::Smart : PlayerKind::Random, o.bring_b};
+        spec.games = o.games;
+        spec.seed = o.seed;
+        MatchOptions match;
+        match.showdown_dir = o.engine;
+        match.format_id = battle.format_id;
+        match.threads = o.threads;
 
         const auto started = std::chrono::steady_clock::now();
-        std::vector<std::thread> threads;
-        for (unsigned t = 0; t < o.threads; t++) threads.emplace_back(worker);
-        for (std::thread& t : threads) t.join();
-        if (failure) return std::unexpected(*failure);
+        const MatchResult tally = play_matches(*dex, {spec}, match).front();
+        if (tally.error) return std::unexpected(*tally.error);
         const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
 
         const int decided = tally.wins_a + tally.wins_b;

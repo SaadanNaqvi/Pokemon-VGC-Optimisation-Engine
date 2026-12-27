@@ -61,6 +61,9 @@ TEST(SimBattle, TheSameSeedPlaysTheSameBattle){
     }
     EXPECT_EQ(results[0].winner, results[1].winner);
     EXPECT_EQ(results[0].turns, results[1].turns);
+    for (BattleResult& r : results){
+        std::erase_if(r.log, [](const std::string& line){ return line.rfind("|t:|", 0) == 0; });
+    }
     EXPECT_EQ(results[0].log, results[1].log);
 }
 

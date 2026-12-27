@@ -45,3 +45,10 @@ Play two teams against each other (each team is a JSON array of builds, see `sim
     build/vgc_sim sim/teams/example_a.json sim/teams/example_a.json --games 100 --b random
 
 Players are `smart` (expected damage, KO and Protect logic, Mega, Tailwind and Trick Room) or `random`. Seats alternate every game, and `--bring-a 0,1,2,3` fixes which four are brought.
+
+Evolve teams nobody has played (needs `data/battles.json`, runs in the Nix shell like everything else):
+
+    build/vgc_evolve                      # about 6 minutes: 24 teams, 8 generations
+    build/vgc_evolve --population 40 --generations 15 --games 6 --seed 3
+
+It builds a gauntlet of strong meta teams, starts from random legal teams (species picked by usage, a quarter of the picks uniformly at random), and each generation re-tests the leaders and breeds children by mutation and crossover (swap a Pokémon, build, move, item, ability or nature, always within what the data has seen on that species). The finalists play a longer round and are ranked by the low end of their win interval. Results land in `sim/generated/evolved/`: `team_N.json` (playable with `vgc_sim`), the gauntlet, and `history.jsonl`, one row per team tried with its record, which is the training data for a later learned evaluator.
