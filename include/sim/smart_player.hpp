@@ -11,13 +11,14 @@
 #include "sim/player.hpp"
 
 // Switches for the smart player's newer behaviours, so each can be measured on its own.
-// Text form: "" = everything on, "classic" = everything off (the first version of the bot), or
-// a comma list of "noswitch", "nodanger", "nofakeout", "nopreview", "nospeed".
+// Text form: "" = the defaults, "classic" = everything off (the first version of the bot), or a
+// comma list of switches: "noswitch", "nofakeout", "nopreview", "nospeed" turn a default off and
+// "danger" turns the off-by-default one on.
 struct SmartFeatures{
     bool switching = true; // switch out of bad matchups
-    bool danger = true;    // discount attacks that would not land before a knockout, Protect more when threatened
+    bool danger = false;   // discount attacks a faster foe would pre-empt, Protect more when threatened (measured worse on glass-cannon teams)
     bool fakeout = true;   // Fake Out only on the first turn out
-    bool preview = true;   // choose the bring and leads as a group
+    bool preview = true;   // pick the bring by individual strength plus a coverage tie-break
     bool speed = true;     // speed order in matchups and forced switches
 
     [[nodiscard]]

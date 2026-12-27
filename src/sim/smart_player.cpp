@@ -92,11 +92,12 @@ Result<SmartFeatures> SmartFeatures::parse(const std::string& text){
     for (const std::string& part : split(text, ',')){
         if (part.empty()) continue;
         if (part == "noswitch") f.switching = false;
+        else if (part == "danger") f.danger = true;
         else if (part == "nodanger") f.danger = false;
         else if (part == "nofakeout") f.fakeout = false;
         else if (part == "nopreview") f.preview = false;
         else if (part == "nospeed") f.speed = false;
-        else return std::unexpected(Error{ErrorCode::Parse, "unknown smart player feature '" + part + "' (use noswitch, nodanger, nofakeout, nopreview, nospeed, or classic)"});
+        else return std::unexpected(Error{ErrorCode::Parse, "unknown smart player feature '" + part + "' (use noswitch, nofakeout, nopreview, nospeed, danger, or classic)"});
     }
     return f;
 }
@@ -396,58 +397,31 @@ std::string SmartPlayer::choose_team(const Request& request){
         for (size_t i = 0; i < scored.size() && i < 4; i++) order.push_back(scored[i].second);
     }
     else{
+        // Same ranking as the classic preview (damage dealt minus damage taken against their whole
+        // team, plus a little for a Mega), then the four are chosen to also cover every foe
         const size_t n = own_.size(), f = foes_.size();
         std::vector<std::vector<double>> advantage(n, std::vector<double>(f, 0.0));
+        std::vector<double> strength(n, 0.0);
         for (size_t i = 0; i < n; i++){
             for (size_t j = 0; j < f; j++){
-                double a = std::min(1.0, best_move(*dex_, own_[i], foes_[j], context()).value) - std::min(1.0, best_move(*dex_, foes_[j], own_[i], context()).value);
-                if (own_[i].stats[5] > foes_[j].stats[5]) a += 0.1;
-                else if (own_[i].stats[5] < foes_[j].stats[5]) a -= 0.1;
-                advantage[i][j] = a;
+                advantage[i][j] = std::min(1.0, best_move(*dex_, own_[i], foes_[j], context()).value) - std::min(1.0, best_move(*dex_, foes_[j], own_[i], context()).value);
+                strength[i] += advantage[i][j];
             }
+            if (dex_->mega_forme(*own_[i].species, own_[i].item)) strength[i] += 0.15;
         }
-        const auto knows = [&](size_t i, std::initializer_list<const char*> ids){
-            return std::any_of(own_[i].moves.begin(), own_[i].moves.end(), [&](const std::string& m){ return in(m, ids); });
-        };
-        const auto is_mega = [&](size_t i){ return dex_->mega_forme(*own_[i].species, own_[i].item) != nullptr; };
-        const auto bonuses = [&](const std::vector<size_t>& group){
-            double bonus = 0;
-            int megas = 0;
-            bool speed = false, fake_out = false, redirect = false;
-            for (size_t i : group){
-                if (is_mega(i)) megas++;
-                speed = speed || knows(i, {"tailwind", "trickroom"});
-                fake_out = fake_out || knows(i, {"fakeout"});
-                redirect = redirect || knows(i, {"followme", "ragepowder"});
-            }
-            if (megas >= 1) bonus += 0.2 - 0.12 * (megas - 1);
-            return bonus + (speed ? 0.15 : 0.0) + (fake_out ? 0.1 : 0.0) + (redirect ? 0.06 : 0.0);
-        };
-        const auto coverage = [&](const std::vector<size_t>& group){
-            if (f == 0) return 0.0;
-            double total = 0;
-            for (size_t j = 0; j < f; j++){
-                double top = -1e9, second = -1e9;
-                for (size_t i : group){
-                    const double a = advantage[i][j];
-                    if (a > top){
-                        second = top;
-                        top = a;
-                    }
-                    else if (a > second) second = a;
-                }
-                total += top + (second > -1e8 ? 0.4 * second : 0.0);
-            }
-            return total / static_cast<double>(f);
-        };
 
         const size_t take = std::min<size_t>(4, n);
-        std::vector<size_t> best_group;
+        std::vector<size_t> best_group, group(take);
         double best_score = -1e9;
-        std::vector<size_t> group(take);
         const auto search = [&](auto&& self, size_t start, size_t depth) -> void{
             if (depth == take){
-                const double score = coverage(group) + bonuses(group);
+                double score = 0;
+                for (size_t i : group) score += strength[i];
+                for (size_t j = 0; j < f; j++){
+                    double top = -1e9;
+                    for (size_t i : group) top = std::max(top, advantage[i][j]);
+                    score += 0.3 * top;
+                }
                 if (score > best_score){
                     best_score = score;
                     best_group = group;
@@ -461,24 +435,8 @@ std::string SmartPlayer::choose_team(const Request& request){
         };
         search(search, 0, 0);
 
-        std::vector<size_t> lead;
-        double lead_score = -1e9;
-        for (size_t x = 0; x < best_group.size(); x++){
-            for (size_t y = x + 1; y < best_group.size(); y++){
-                const std::vector<size_t> pair{best_group[x], best_group[y]};
-                const double score = coverage(pair) + bonuses(pair) + (knows(pair[0], {"fakeout"}) || knows(pair[1], {"fakeout"}) ? 0.1 : 0.0);
-                if (score > lead_score){
-                    lead_score = score;
-                    lead = pair;
-                }
-            }
-        }
-        for (size_t i : lead) order.push_back(static_cast<int>(i));
-        std::vector<size_t> rest;
-        for (size_t i : best_group){
-            if (std::find(lead.begin(), lead.end(), i) == lead.end()) rest.push_back(i);
-        }
-        for (size_t i : rest) order.push_back(static_cast<int>(i));
+        std::stable_sort(best_group.begin(), best_group.end(), [&](size_t a, size_t b){ return strength[a] > strength[b]; });
+        for (size_t i : best_group) order.push_back(static_cast<int>(i));
     }
 
     // `order` is positions in our team; the request lists the Pokemon in the order the engine holds them

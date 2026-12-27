@@ -30,8 +30,8 @@ namespace{
         BuildTeam mine, theirs;
         std::unique_ptr<SmartPlayer> player;
 
-        Scene(const Dex& dex, BuildTeam mine_in, BuildTeam theirs_in, std::vector<int> bring = {}) : mine(std::move(mine_in)), theirs(std::move(theirs_in)){
-            auto created = SmartPlayer::create(dex, mine, theirs, std::move(bring));
+        Scene(const Dex& dex, BuildTeam mine_in, BuildTeam theirs_in, std::vector<int> bring = {}, SmartFeatures features = {}) : mine(std::move(mine_in)), theirs(std::move(theirs_in)){
+            auto created = SmartPlayer::create(dex, mine, theirs, std::move(bring), features);
             EXPECT_TRUE(created) << (created ? "" : created.error().message);
             if (created) player = std::move(*created);
         }
@@ -215,12 +215,13 @@ TEST(SimSmartPlayer, ClassicNeverSwitchesOnItsOwn){
 TEST(SimSmartPlayer, FeaturesParseFromText){
     const auto all = SmartFeatures::parse("");
     ASSERT_TRUE(all);
-    EXPECT_TRUE(all->switching && all->danger && all->fakeout && all->preview && all->speed);
+    EXPECT_TRUE(all->switching && all->fakeout && all->preview && all->speed);
+    EXPECT_FALSE(all->danger);
 
-    const auto some = SmartFeatures::parse("noswitch,nodanger");
+    const auto some = SmartFeatures::parse("noswitch,danger");
     ASSERT_TRUE(some);
     EXPECT_FALSE(some->switching);
-    EXPECT_FALSE(some->danger);
+    EXPECT_TRUE(some->danger);
     EXPECT_TRUE(some->fakeout);
 
     const auto none = SmartFeatures::parse("classic");
@@ -272,10 +273,12 @@ TEST(SimSmartPlayer, TrappedPokemonCannotSwitch){
     EXPECT_NE(scene.player->choose(request).rfind("switch", 0), 0u);
 }
 
-TEST(SimSmartPlayer, ProtectsWhenAFasterFoeWillKnockItOut){
+TEST(SimSmartPlayer, ProtectsWhenAFasterFoeWillKnockItOutWithDangerLogicOn){
     REQUIRE_DEX(dex);
     const Build weak = build("Rillaboom", "assaultvest", "grassysurge", "adamant", {"woodhammer", "protect"});
-    Scene scene(*dex, {weak, kKingambit}, {kSneasler, kIncineroar});
+    SmartFeatures features;
+    features.danger = true;
+    Scene scene(*dex, {weak, kKingambit}, {kSneasler, kIncineroar}, {}, features);
     Request request = move_request(*dex, {weak, kKingambit});
     request.pokemon[0] = side_pokemon(*dex, weak, true, 0.15);
     settle(scene, request, 5);
