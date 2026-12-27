@@ -24,7 +24,7 @@ Found by the evolutionary search, then picked from ten candidates by a round-rob
 | Pokémon | Item | Ability | Nature | Moves | Stat points (HP/Atk/Def/SpA/SpD/Spe) |
 |---|---|---|---|---|---|
 | Archaludon | Assault Vest | Stamina | Calm | Dragon Pulse, Electro Shot, Flash Cannon, Protect | 32 / 0 / 0 / 2 / 32 / 0 |
-| Ceruledge | Grassy Seed | Flash Fire | Adamant | Bitter Blade, Ally Switch, Shadow Sneak, Swords Dance | 2 / 32 / 0 / 0 / 0 / 32 |
+| Ceruledge | Sitrus Berry | Flash Fire | Adamant | Bitter Blade, Ally Switch, Shadow Sneak, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
 | Regidrago | Choice Scarf | Dragon's Maw | Modest | Draco Meteor, Dragon Energy, Dragon Pulse, Earth Power | 2 / 0 / 0 / 32 / 0 / 32 |
 | Arcanine-Hisui | Focus Sash | Rock Head | Jolly | Extreme Speed, Flare Blitz, Head Smash, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
 | Politoed | Mystic Water | Drizzle | Modest | Ice Beam, Muddy Water, Protect, Weather Ball | 2 / 0 / 0 / 32 / 0 / 32 |
