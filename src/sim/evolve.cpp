@@ -39,6 +39,7 @@ namespace{
                 options_.showdown_dir = config.showdown_dir;
                 options_.format_id = config.format_id;
                 options_.threads = config.threads;
+                options_.best_of = config.best_of;
             }
 
             [[nodiscard]]
@@ -450,10 +451,52 @@ Result<std::vector<BuildTeam>> make_gauntlet(const Dex& dex, const UsageTable& u
     return gauntlet;
 }
 
+std::vector<BuildTeam> real_gauntlet(const Dex& dex, const std::vector<BattleEntry>& battles, size_t size, const std::set<std::string>& allowed, int min_games){
+    struct Seen{
+        BuildTeam team;
+        double wins = 0;
+        int games = 0;
+    };
+    std::map<std::string, Seen> seen;
+    for (const BattleEntry& battle : battles){
+        if (!battle.winner_side()) continue;
+        for (const Side side : {Side::P1, Side::P2}){
+            if (!battle.has_sheet(side)) continue;
+            BuildTeam team;
+            for (const Pokemon& p : battle.team(side)){
+                Build b{p.name(), to_id(p.item()), to_id(p.ability()), to_id(p.nature()), {}};
+                for (const std::string& m : p.moves()) b.moves.push_back(to_id(m));
+                if (b.nature.empty()) break;
+                team.push_back(std::move(b));
+            }
+            if (team.size() != 6) continue;
+            Seen& entry = seen[team_key(team)];
+            if (entry.games == 0) entry.team = std::move(team);
+            entry.games++;
+            if (battle.won(side)) entry.wins++;
+        }
+    }
+
+    std::vector<std::pair<double, const Seen*>> ranked;
+    for (const auto& [key, entry] : seen){
+        if (entry.games >= min_games) ranked.emplace_back(wilson_interval(entry.wins, entry.games).low, &entry);
+    }
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b){ return a.first > b.first; });
+
+    std::vector<BuildTeam> gauntlet;
+    for (const auto& [low, entry] : ranked){
+        if (gauntlet.size() >= size) break;
+        if (!legal_team(dex, entry->team, allowed.empty() ? nullptr : &allowed)) continue;
+        if (std::any_of(gauntlet.begin(), gauntlet.end(), [&](const BuildTeam& other){ return overlap(entry->team, other) >= 5; })) continue;
+        gauntlet.push_back(entry->team);
+    }
+    return gauntlet;
+}
+
 Result<EvolveResult> evolve(const Dex& dex, const UsageTable& usage, const SetTable& sets, const TeamScorer& scorer, const EvolveConfig& config, const ProgressFn& progress){
     const BuildPool pool = BuildPool::create(dex, usage, sets, config.min_used, config.min_sheets, config.allowed_species);
     if (pool.size() < 6) return std::unexpected(Error{ErrorCode::Format, "fewer than six Pokemon have enough data; lower min_used or min_sheets"});
-    auto gauntlet = make_gauntlet(dex, usage, sets, scorer, config);
+    auto gauntlet = config.gauntlet.empty() ? make_gauntlet(dex, usage, sets, scorer, config) : Result<std::vector<BuildTeam>>(config.gauntlet);
     if (!gauntlet) return std::unexpected(gauntlet.error());
     Evolution evolution(dex, config, std::move(*gauntlet));
     return evolution.run(pool, progress);

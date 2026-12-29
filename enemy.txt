@@ -1,0 +1,59 @@
+
+Delphox (M) @ Delphoxite 
+Ability: Blaze
+Timid Nature
+Level: 50
+- Heat Wave
+- Psyshock
+- Nasty Plot
+- Protect
+
+
+Farigiraf (F) @ Sitrus Berry 
+Ability: Armor Tail
+Sassy Nature
+Level: 50
+- Psychic
+- Trick Room
+- Helping Hand
+- Protect
+
+
+Garchomp (F) @ Garchompite Z 
+Ability: Sand Veil
+Modest Nature
+Level: 50
+- Draco Meteor
+- Earth Power
+- Power Gem
+- Protect
+
+
+Torkoal (M) @ Charcoal 
+Ability: Drought
+Quiet Nature
+Level: 50
+- Heat Wave
+- Eruption
+- Earth Power
+- Protect
+
+
+Venusaur (M) @ Focus Sash 
+Ability: Chlorophyll
+Modest Nature
+Level: 50
+- Sleep Powder
+- Sludge Bomb
+- Leaf Storm
+- Protect
+
+
+Kingambit (F) @ Life Orb 
+Ability: Defiant
+Adamant Nature
+Level: 50
+- Kowtow Cleave
+- Iron Head
+- Sucker Punch
+- Low Kick

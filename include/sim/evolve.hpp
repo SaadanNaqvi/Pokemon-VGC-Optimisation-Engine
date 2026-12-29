@@ -11,6 +11,7 @@
 #include "analysis/usage.hpp"
 #include "analysis/wilson.hpp"
 #include "common/error_handler.hpp"
+#include "common/types.hpp"
 #include "sim/build.hpp"
 #include "sim/dex.hpp"
 
@@ -28,8 +29,10 @@ struct EvolveConfig{
     double random_fraction = 0.25;
     int seed = 1;
     unsigned threads = 0;
+    int best_of = 3; // a "game" above is a Bo3 series when this is 3
     bool validate = true;
     std::set<std::string> allowed_species;
+    std::vector<BuildTeam> gauntlet; // first opponents; empty means make_gauntlet
     std::string showdown_dir;
     std::string format_id = "gen9championsvgc2026regmd";
 };
@@ -85,13 +88,11 @@ using ProgressFn = std::function<void(const GenerationReport&)>;
 [[nodiscard]]
 Result<std::vector<BuildTeam>> make_gauntlet(const Dex& dex, const UsageTable& usage, const SetTable& sets, const TeamScorer& scorer, const EvolveConfig& config);
 
-// Evolves teams against an adaptive gauntlet. Start from random legal teams; each generation
-// tops up every team's games against the current gauntlet, re-tests the leaders, breeds children
-// by mutation and crossover from the better half, and keeps the best by win rate (shrunk toward
-// 50% while a team has few games). Then the leader joins the gauntlet as a champion (replacing a
-// near copy of itself, or the oldest champion once hall_size is reached), so the opposition keeps
-// getting harder. Every team is checked by Showdown's validator before it plays (when validate is
-// on) and only species in allowed_species are used. The finalists play final_games per opponent
-// and are ranked by the low end of their win interval against the final gauntlet.
+// Opponents people really played: teams from shared team sheets with at least min_games decided
+// games, best win interval lower bound first, at most size of them, none sharing five or more
+// Pokemon with an earlier one.
+[[nodiscard]]
+std::vector<BuildTeam> real_gauntlet(const Dex& dex, const std::vector<BattleEntry>& battles, size_t size, const std::set<std::string>& allowed, int min_games = 10);
+
 [[nodiscard]]
 Result<EvolveResult> evolve(const Dex& dex, const UsageTable& usage, const SetTable& sets, const TeamScorer& scorer, const EvolveConfig& config, const ProgressFn& progress = {});

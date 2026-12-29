@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <string_view>
 
 #include "analysis/pairs.hpp"
@@ -10,6 +11,7 @@
 #include "common/battle_loader.hpp"
 #include "sim/engine_process.hpp"
 #include "sim/evolve.hpp"
+#include "sim/paste.hpp"
 #include "sim/protocol.hpp"
 #include "sim/team_pool.hpp"
 
@@ -17,13 +19,15 @@ namespace{
     constexpr std::string_view kUsage =
         "Usage: vgc_evolve [--population N] [--generations N] [--gauntlet N] [--hall N] [--games N] [--final-games N]\n"
         "                  [--results N] [--min-used N] [--random F] [--seed N] [--threads N] [--out DIR]\n"
-        "                  [--no-validate] [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]";
+        "                  [--no-validate] [--bo1] [--opponent FILE]... [--synthetic] [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]";
 
     struct Options{
         EvolveConfig config;
         std::string out = "sim/generated/evolved";
         std::string dex = "sim/generated/dex.json";
         std::string engine = "sim/vendor/pokemon-showdown";
+        std::vector<std::string> opponents;
+        bool synthetic = false;
     };
 
     Result<double> parse_number(std::string_view text, const std::string& what){
@@ -42,12 +46,21 @@ namespace{
                 o.config.validate = false;
                 continue;
             }
+            if (arg == "--bo1"){
+                o.config.best_of = 1;
+                continue;
+            }
+            if (arg == "--synthetic"){
+                o.synthetic = true;
+                continue;
+            }
             if (arg.rfind("--", 0) != 0 || i + 1 >= argc) return std::unexpected(Error{ErrorCode::Parse, "bad argument " + arg + ". " + std::string(kUsage)});
             i++;
             const std::string value = argv[i];
             if (arg == "--out") o.out = value;
             else if (arg == "--dex") o.dex = value;
             else if (arg == "--engine") o.engine = value;
+            else if (arg == "--opponent") o.opponents.push_back(value);
             else{
                 const auto n = parse_number(value, arg);
                 if (!n) return std::unexpected(n.error());
@@ -81,6 +94,21 @@ namespace{
         return {};
     }
 
+    // A team file: the JSON the tools write, or a Showdown paste
+    Result<BuildTeam> load_opponent(const Dex& dex, const std::string& path){
+        std::ifstream in(path);
+        if (!in) return std::unexpected(Error{ErrorCode::Io, "could not open " + path});
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const size_t first = text.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos || text[first] != '[') return parse_paste(dex, text);
+        try{
+            return ojson::parse(text).get<BuildTeam>();
+        }
+        catch (const std::exception& e){
+            return std::unexpected(Error{ErrorCode::Parse, "bad team file " + path + ": " + e.what()});
+        }
+    }
+
     void print_team(const Dex& dex, const BuildTeam& team){
         for (const Build& b : team){
             const SpeciesData* species = dex.species(b.species);
@@ -111,8 +139,21 @@ namespace{
         const SetTable sets = compute_sets(*battles);
         const TeamScorer scorer(matchups, usage, pairs);
 
+        if (!o.synthetic) config.gauntlet = real_gauntlet(*dex, *battles, config.gauntlet_size, config.allowed_species);
+        std::cout << config.gauntlet.size() << " real replay teams in the gauntlet" << (config.gauntlet.empty() ? " (using teams built from usage data)" : "") << '\n';
+        if (!o.opponents.empty() && config.gauntlet.empty()){
+            auto built = make_gauntlet(*dex, usage, sets, scorer, config);
+            if (!built) return std::unexpected(built.error());
+            config.gauntlet = std::move(*built);
+        }
+        for (const std::string& path : o.opponents){
+            auto team = load_opponent(*dex, path);
+            if (!team) return std::unexpected(team.error());
+            config.gauntlet.push_back(std::move(*team));
+        }
+
         std::cout << "population " << config.population << ", " << config.generations << " generations, " << config.games_per_opponent << " games per opponent per round, " << roster->size() << " species allowed by the regulation"
-                  << (config.validate ? ", every team checked by the format validator" : ", validator off") << '\n';
+                  << (config.validate ? ", every team checked by the format validator" : ", validator off") << (config.best_of > 1 ? ", games are Bo3 series" : "") << '\n';
         const auto result = evolve(*dex, usage, sets, scorer, config, [](const GenerationReport& r){
             std::cout << std::fixed << std::setprecision(1)
                       << "generation " << std::setw(2) << r.generation << ": best " << 100.0 * r.best_rate << "% over " << r.best_games << " games, population mean " << 100.0 * r.mean_rate

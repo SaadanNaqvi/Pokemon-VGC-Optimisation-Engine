@@ -27,6 +27,7 @@
             nativeBuildInputs = with pkgs; [
               cmake
               ninja
+              nodejs_22
               pkg-config
               llvmPackages.clang-tools
               llvmPackages.lldb

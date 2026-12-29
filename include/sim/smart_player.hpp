@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -12,7 +13,7 @@
 
 // Switches for the smart player's newer behaviours, so each can be measured on its own.
 // Text form: "" = the defaults, "classic" = everything off (the first version of the bot), or a
-// comma list of switches: "noswitch", "nofakeout", "nopreview", "nospeed" turn a default off and
+// comma list of switches: "noswitch", "nofakeout", "nopreview", "nospeed", "noaware", "nolook", "noplan", "noadapt" turn a default off and
 // "danger" turns the off-by-default one on.
 struct SmartFeatures{
     bool switching = true; // switch out of bad matchups
@@ -20,25 +21,29 @@ struct SmartFeatures{
     bool fakeout = true;   // Fake Out only on the first turn out
     bool preview = true;   // pick the bring by individual strength plus a coverage tie-break
     bool speed = true;     // speed order in matchups and forced switches
+    bool aware = true;     // speed abilities and Scarf, Intimidate reactions, Parting Shot, Tailwind by what it flips
+    bool lookahead = true; // play our move pairs out against their likely replies
+    bool plan = true;      // expect their switches, Tailwind, Trick Room and setup; score speed and boosts
+    bool adapt = true;     // carry their bring, leads, Protects and switches into the next game of a Bo3
 
     [[nodiscard]]
     static Result<SmartFeatures> parse(const std::string& text);
 
     [[nodiscard]]
-    static SmartFeatures classic(){ return {false, false, false, false, false}; }
+    static SmartFeatures classic(){ return {false, false, false, false, false, false, false, false, false}; }
 };
 
-// Plays by expected damage. Both teams are known (Open Team Sheets in Reg M-D): every move is
-// scored by the damage it is expected to do to each target, with bonuses for knockouts, Fake Out,
-// protecting from big hits, setting Tailwind or Trick Room when behind on speed, and so on.
-// It switches out of bad matchups (when a Pokemon is in danger and a bench Pokemon does clearly
-// better), never right after arriving, and otherwise only when a Pokemon faints or a move forces it.
+
+void apply_intimidate(Mon& target);
+
 class SmartPlayer : public Player{
     public:
         [[nodiscard]]
         static Result<std::unique_ptr<SmartPlayer>> create(const Dex& dex, const BuildTeam& mine, const BuildTeam& opponent, std::vector<int> bring = {}, SmartFeatures features = {});
 
         void observe(const std::vector<std::string>& lines) override;
+
+        void new_game() override;
 
         [[nodiscard]]
         std::string choose(const Request& request) override;
@@ -66,6 +71,10 @@ class SmartPlayer : public Player{
         std::string choose_switches(const Request& request);
         [[nodiscard]]
         std::string choose_moves(const Request& request);
+        [[nodiscard]]
+        std::string search_moves(const Request& request);
+        [[nodiscard]]
+        double tailwind_value(const Request& request) const;
 
         [[nodiscard]]
         SlotChoice choose_slot(const Request& request, size_t slot, std::array<double, 2>& committed);
@@ -106,12 +115,25 @@ class SmartPlayer : public Player{
         SmartFeatures features_;
         std::vector<Mon> own_;
         std::vector<Mon> foes_;
+        BuildTeam own_builds_;
+        BuildTeam foe_builds_;
         std::vector<int> bring_;
         std::string side_;
         std::array<int, 2> foe_active_{-1, -1};
         std::array<int, 2> own_active_{-1, -1};
         std::unordered_map<int, int> last_protect_;
         std::unordered_map<int, int> switched_in_;
+        std::unordered_map<int, int> foe_protect_;
+        std::unordered_map<int, int> foe_switched_in_;
+        std::set<int> foe_seen_;     // their Pokemon shown this game
+        std::set<int> foe_leads_;
+        std::set<int> foe_brought_;  // shown in earlier games of this series
+        std::set<int> foe_led_;
+        int foe_turns_ = 0;          // turns their active Pokemon have had, over the series
+        int foe_protects_ = 0;
+        int foe_switches_ = 0;
+        std::array<int, 2> tailwind_since_{0, 0};
+        int trick_room_since_ = 0;
         int turn_ = 0;
         std::string weather_;
         std::string terrain_;

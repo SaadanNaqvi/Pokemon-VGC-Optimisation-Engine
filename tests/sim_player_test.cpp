@@ -59,7 +59,9 @@ namespace{
 
 TEST(SimSmartPlayer, AttacksTheTargetItHitsHardest){
     REQUIRE_DEX(dex);
-    Scene scene(*dex, {kSneasler, kRillaboom}, {kKingambit, kIncineroar});
+    SmartFeatures features;
+    features.lookahead = false;
+    Scene scene(*dex, {kSneasler, kRillaboom}, {kKingambit, kIncineroar}, {}, features);
     (void)scene.player->choose(move_request(*dex, {kSneasler, kRillaboom}));
     scene.foe_arrives("a", "Kingambit");
     scene.foe_arrives("b", "Incineroar");
@@ -70,7 +72,9 @@ TEST(SimSmartPlayer, AttacksTheTargetItHitsHardest){
 
 TEST(SimSmartPlayer, FocusFiresInsteadOfOverkilling){
     REQUIRE_DEX(dex);
-    Scene scene(*dex, {kSneasler, kRillaboom}, {kKingambit, kIncineroar});
+    SmartFeatures features;
+    features.lookahead = false;
+    Scene scene(*dex, {kSneasler, kRillaboom}, {kKingambit, kIncineroar}, {}, features);
     (void)scene.player->choose(move_request(*dex, {kSneasler, kRillaboom}));
     scene.foe_arrives("a", "Kingambit", "3/100");
     scene.foe_arrives("b", "Incineroar");
@@ -104,7 +108,9 @@ TEST(SimSmartPlayer, SetsTailwindWhenSlowerAndNotWhenAlreadyUp){
     REQUIRE_DEX(dex);
     const Build slow = build("Pelipper", "sitrusberry", "drizzle", "bold", {"tailwind", "helpinghand"});
     const Build slow_ally = build("Indeedee-F", "rockyhelmet", "psychicsurge", "bold", {"followme", "helpinghand", "protect", "trickroom"});
-    Scene scene(*dex, {slow, slow_ally}, {kSneasler, kIncineroar});
+    SmartFeatures features;
+    features.lookahead = false; // neither of ours can attack, so there is nothing to look ahead to
+    Scene scene(*dex, {slow, slow_ally}, {kSneasler, kIncineroar}, {}, features);
     (void)scene.player->choose(move_request(*dex, {slow, slow_ally}));
     scene.foe_arrives("a", "Sneasler");
     scene.foe_arrives("b", "Incineroar");
@@ -192,7 +198,9 @@ TEST(SimSmartPlayer, FakeOutOnlyWorksTheFirstTurnOut){
 
 TEST(SimSmartPlayer, SwitchesOutOfABadMatchupToACounter){
     REQUIRE_DEX(dex);
-    Scene scene(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit});
+    SmartFeatures features;
+    features.lookahead = false;
+    Scene scene(*dex, {kGrassOnly, kKingambit, kWater}, {kIncineroar, kKingambit}, {}, features);
     const Request request = with_bench(*dex, {kGrassOnly, kKingambit}, {kWater});
     settle(scene, request, 5);
     scene.foe_arrives("a", "Incineroar");
@@ -215,7 +223,7 @@ TEST(SimSmartPlayer, ClassicNeverSwitchesOnItsOwn){
 TEST(SimSmartPlayer, FeaturesParseFromText){
     const auto all = SmartFeatures::parse("");
     ASSERT_TRUE(all);
-    EXPECT_TRUE(all->switching && all->fakeout && all->preview && all->speed);
+    EXPECT_TRUE(all->switching && all->fakeout && all->preview && all->speed && all->aware && all->lookahead && all->plan && all->adapt);
     EXPECT_FALSE(all->danger);
 
     const auto some = SmartFeatures::parse("noswitch,danger");
@@ -226,7 +234,7 @@ TEST(SimSmartPlayer, FeaturesParseFromText){
 
     const auto none = SmartFeatures::parse("classic");
     ASSERT_TRUE(none);
-    EXPECT_FALSE(none->switching || none->danger || none->fakeout || none->preview || none->speed);
+    EXPECT_FALSE(none->switching || none->danger || none->fakeout || none->preview || none->speed || none->aware || none->lookahead || none->plan || none->adapt);
 
     EXPECT_FALSE(SmartFeatures::parse("noswitching"));
 }
@@ -304,6 +312,56 @@ TEST(SimSmartPlayer, PreviewBringsTheAnswersToTheirTeam){
     ASSERT_EQ(choice.size(), 9u) << choice;
     EXPECT_NE(choice.find('2'), std::string::npos) << "Sneasler hits Kingambit four times over: " << choice;
     EXPECT_NE(choice.find('3'), std::string::npos) << "Basculegion answers Incineroar: " << choice;
+}
+
+TEST(SimSmartPlayer, IntimidateBackfiresOnTheRightAbilities){
+    REQUIRE_DEX(dex);
+    Mon plain = mon(*dex, kRillaboom);
+    apply_intimidate(plain);
+    EXPECT_EQ(plain.boosts[1], -1);
+
+    Mon defiant = mon(*dex, kKingambit);
+    apply_intimidate(defiant);
+    EXPECT_EQ(defiant.boosts[1], 1);
+
+    Mon contrary = mon(*dex, kRillaboom);
+    contrary.ability = "contrary";
+    apply_intimidate(contrary);
+    EXPECT_EQ(contrary.boosts[1], 1);
+}
+
+TEST(SimSmartPlayer, SearchTakesBothKnockoutsWhenBothAreThere){
+    REQUIRE_DEX(dex);
+    const Build water = build("Basculegion", "lifeorb", "adaptability", "adamant", {"aquajet", "wavecrash"});
+    const Build grass = build("Rillaboom", "assaultvest", "grassysurge", "adamant", {"grassyglide", "woodhammer"});
+    Scene scene(*dex, {water, grass}, {kKingambit, kIncineroar});
+    (void)scene.player->choose(move_request(*dex, {water, grass}));
+    scene.foe_arrives("a", "Kingambit", "3/100");
+    scene.foe_arrives("b", "Incineroar", "3/100");
+
+    const std::string choice = scene.player->choose(move_request(*dex, {water, grass}));
+    const size_t comma = choice.find(", ");
+    ASSERT_NE(comma, std::string::npos) << choice;
+    EXPECT_NE(choice.substr(0, comma).back(), choice.back()) << choice;
+}
+
+TEST(SimSmartPlayer, NextGameOfASeriesStartsFreshAndLeadsIntoTheirLastLeads){
+    REQUIRE_DEX(dex);
+    const BuildTeam mine = {kRillaboom, kSneasler, kWater, kIncineroar};
+    const BuildTeam theirs = {kKingambit, kIncineroar, kRillaboom, kWater};
+    Request preview;
+    preview.team_preview = true;
+    preview.side_id = "p1";
+    for (const Build& b : mine) preview.pokemon.push_back(side_pokemon(*dex, b, false));
+    Scene scene(*dex, mine, theirs);
+    (void)scene.player->choose(preview);
+    scene.foe_arrives("a", "Kingambit");
+    scene.player->observe({"|turn|1", "|faint|p2a: Kingambit"});
+
+    scene.player->new_game();
+    const std::string choice = scene.player->choose(preview);
+    ASSERT_EQ(choice.size(), 9u) << choice;
+    EXPECT_NE(choice.substr(5, 2).find('2'), std::string::npos) << "Sneasler leads into the Kingambit they led: " << choice;
 }
 
 TEST(SimRandomPlayer, MakesWellFormedChoices){

@@ -19,28 +19,24 @@ A C++ tool that looks for a strong team in Pokémon Champions VGC (Regulation M-
 
 ## The team I'm playing
 
-Found by the evolutionary search, then picked from ten candidates by a round-robin. It is in [sim/teams/final.json](sim/teams/final.json), so you can play it with `vgc_sim`.
+One of the top three teams from the latest evolutionary search, run against real teams from replays with every match a best of three. It is in [sim/teams/final.json](sim/teams/final.json), so you can play it with `vgc_sim`.
 
 | Pokémon | Item | Ability | Nature | Moves | Stat points (HP/Atk/Def/SpA/SpD/Spe) |
 |---|---|---|---|---|---|
-| Archaludon | Assault Vest | Stamina | Calm | Dragon Pulse, Electro Shot, Flash Cannon, Protect | 32 / 0 / 0 / 2 / 32 / 0 |
-| Ceruledge | Sitrus Berry | Flash Fire | Adamant | Bitter Blade, Ally Switch, Shadow Sneak, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
-| Regidrago | Choice Scarf | Dragon's Maw | Modest | Draco Meteor, Dragon Energy, Dragon Pulse, Earth Power | 2 / 0 / 0 / 32 / 0 / 32 |
-| Arcanine-Hisui | Focus Sash | Rock Head | Jolly | Extreme Speed, Flare Blitz, Head Smash, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
-| Politoed | Mystic Water | Drizzle | Modest | Ice Beam, Muddy Water, Protect, Weather Ball | 2 / 0 / 0 / 32 / 0 / 32 |
-| Ninetales-Alola | Never-Melt Ice | Snow Warning | Modest | Blizzard, Encore, Freeze-Dry, Protect | 2 / 0 / 0 / 32 / 0 / 32 |
+| Basculegion | Sitrus Berry | Adaptability | Adamant | Wave Crash, Last Respects, Aqua Jet, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
+| Kingambit | Black Glasses | Defiant | Adamant | Kowtow Cleave, Iron Head, Sucker Punch, Protect | 2 / 32 / 0 / 0 / 0 / 32 |
+| Indeedee-F | Rocky Helmet | Psychic Surge | Relaxed | Follow Me, Helping Hand, Psychic, Trick Room | 32 / 0 / 32 / 2 / 0 / 0 |
+| Raichu | Raichunite Y | Static | Timid | Fake Out, Zap Cannon, Focus Blast, Protect | 2 / 0 / 0 / 32 / 0 / 32 |
+| Regidrago | Choice Scarf | Dragon's Maw | Timid | Dragon Energy, Draco Meteor, Dragon Pulse, Earth Power | 2 / 0 / 0 / 32 / 0 / 32 |
+| Glimmora | Glimmoranite | Toxic Debris | Timid | Power Gem, Sludge Bomb, Earth Power, Spiky Shield | 2 / 0 / 0 / 32 / 0 / 32 |
 
-Nothing on it holds a Mega Stone. The stat points follow a simple rule (offensive builds max their attack stat and Speed, bulky builds max HP and a defence), so they are a starting point and not a tuned result.
+Two Pokémon hold Mega Stones; only one can Mega Evolve in a battle. The stat points follow a simple rule (offensive builds max their attack stat and Speed, bulky builds max HP and a defence), so they are a starting point and not a tuned result.
 
-**Why this one and not the highest scorer.** Ten finalists from five search runs played each other, 100 games per pairing:
+**How it did.** It won 71.5% of 480 Bo3 series against the final set of 16 opponent teams (95% interval 67.3% to 75.3%). The same six with Raichunite X scored 74.6%, with an overlapping interval. I chose Y because the Raichu attacks specially and No Guard makes Zap Cannon and Focus Blast always hit.
 
-| Team | Average win rate | Worst matchup |
-|---|---|---|
-| Dragapult, Politoed, Ceruledge, Charizard, Regidrago, Staraptor | 81.0% | 0% |
-| **Archaludon, Ceruledge, Regidrago, Arcanine-Hisui, Politoed, Ninetales-Alola** | **75.7%** | **38%** |
-| Regidrago, Incineroar, Tyranitar, Terrakion, Primarina, Sneasler | 64.7% | 13% |
+**Where it loses.** Over the run it won only 20% of series against a Registeel, Kingambit, Dragapult, Golisopod, Tyranitar, Regidrago team, and 27% against Basculegion, Chandelure, Floette-Eternal, Kingambit, Salamence, Sneasler.
 
-The first team has the best average but loses 100 games out of 100 to one of the other finalists. The chosen team has no matchup below 38%, so it has no hard counter among the candidates.
+**The bring matters more than the six.** Against my earlier team ([sim/teams/previous.json](sim/teams/previous.json)), with the bot choosing its own four, this team won only 2 of 100 Bo3 series. With the four and leads found by `--pick` (for example Basculegion and Kingambit leading, Regidrago and Glimmora in the back) it won all 10 series it was tested on. The bot's team preview is the weak point.
 
 These numbers say how the team does against this simulator's bot, not against people. I haven't played it on the ladder yet. See [What this doesn't tell you](#what-this-doesnt-tell-you).
 
@@ -66,20 +62,24 @@ These are the problems that mattered, because they changed the results.
 
 **A fixed set of opponents stops teaching anything.** With the same six opponents the population averaged about 90% by generation 3, so the search couldn't tell a good team from a great one. The gauntlet now adapts: each generation the leader joins as a champion, a team from a different family joins too, and original opponents that the population beats 9 games in 10 are retired. Win rates fell to a range where they separate teams.
 
+**Looking further ahead made the bot worse.** Playing its best choices two more turns ahead dropped it to roughly 30% to 40% against the one-turn version, because it assumed both sides would keep attacking. That was removed. It now looks one turn ahead and scores who moves first and the stat boosts afterwards, and it expects Protect, switches, Tailwind, Trick Room and setup in reply.
+
+**Remembering game one helps a little.** In a Bo3 the bot now remembers what the opponent brought, led, Protected with and switched. It won 53% to 59% of series against itself without that memory, and 78% against the bot with no look-ahead. The planning additions on their own were worth about 54%, close to noise.
+
 **Per-run win rates can't be compared across runs.** Seed 1 reported 96% against its own gauntlet. In the round-robin its teams scored 27% and 25%, because that gauntlet was made of teams it had evolved itself. Only the round-robin is a fair comparison.
 
 **Team strength is not transitive.** One finalist beat a second 100 games to 0 and lost to a third 0 to 100. With results this lopsided, "the best team" depends on which opponents you test against, so the pick is the team without a hard counter, not the one with the top average.
 
 ## What this doesn't tell you
 
-- The bot knows the opponent's exact team and sets, never reads Protect, and plans one turn at a time. Teams that win here may rely on things a person would play around.
+- The bot knows the opponent's exact team and sets and only looks one turn ahead. Teams that win here may rely on things a person would play around. and sets, never reads Protect, and plans one turn at a time. Teams that win here may rely on things a person would play around.
 - Stat points come from a fixed rule and are not searched.
 - The rules come from fan guides and the Showdown format. I didn't check them against an official source.
 - The data comes from public ladder replays. Only replays with open team sheets give exact sets, and that is a minority of the games.
 
 ## Getting started
 
-You need [Nix](https://nixos.org/download) with flakes, `git`, and Node 22 (the Nix shell doesn't include Node). The Nix shell provides the compiler, CMake, cpr, nlohmann_json and GoogleTest.
+You need [Nix](https://nixos.org/download) with flakes and `git`. The Nix shell provides the compiler, CMake, Node 22, cpr, nlohmann_json and GoogleTest. Run the commands below inside it.
 
 ```
 git clone https://github.com/SaadanNaqvi/Pokemon-VGC-Optimisation-Engine
@@ -156,21 +156,33 @@ Without `--games` it uses the damage calculator only, so it answers instantly: y
 
 The calculator ignores things like Intimidate, Trick Room, Fake Out and Thunder Wave. The simulated games include them, so trust `--games` over the calculator when they disagree.
 
+### Pick four and leads by simulation
+
+```
+build/vgc_sim sim/teams/final.json sim/teams/verdecul.json --pick --bo3
+```
+
+This plays every four and lead pair against that team and lists the best five.
+
 ### Search for teams
 
+Run this inside `nix develop`:
+
 ```
-build/vgc_evolve --seed 1 --population 32 --generations 12 --games 4 --final-games 40 --out sim/generated/evolved_s1
+build/vgc_evolve --gauntlet 12 --population 32 --opponent sim/teams/verdecul.json
 ```
 
-That took about 25 minutes on a 16-thread PC and played roughly 13,000 games. The output folder gets `team_1.json` to `team_5.json` (best first), the opponents it used, and `history.jsonl`, one row per team tried with its record against each opponent.
+The 12 opponents are real teams from replays with shared sheets, and `--opponent FILE` adds a team you lost to (Showdown paste or JSON, repeatable). Matches are best of three; `--bo1` is faster. `--synthetic` goes back to opponents built from usage data. The run behind the team above took about 65 minutes and played about 16,000 series.
 
-The search is random, so run several seeds and compare the winners with the round-robin script:
+The output folder (`sim/generated/evolved`, or `--out DIR`) gets `team_1.json` to `team_5.json` (best first), the opponents it used, and `history.jsonl`, one row per team tried with its record against each opponent.
+
+The search is random, so it is worth running several seeds and comparing the winners with the round-robin script:
 
 ```
 scripts/pick_team.sh 100 2 sim/generated/evolved_s1 sim/generated/evolved_s2 sim/generated/evolved_s3
 ```
 
-It plays the top teams of each run against each other and prints each team's average win rate and its worst matchup. Use the worst matchup as a tie-breaker.
+It plays the top teams of each run against each other and prints each team's average win rate and its worst matchup.
 
 ## Repository layout
 
@@ -182,7 +194,7 @@ src/sim                       dex, damage calc, stat points, players, engine pro
 sim/                          Showdown setup script, example teams, final team
 scripts/pick_team.sh          round-robin between teams from several runs
 docs/                         planning notes
-tests/                        about 220 GoogleTest tests
+tests/                        about 240 GoogleTest tests
 ```
 
 ## Tests
@@ -195,7 +207,7 @@ The tests that start the Showdown engine skip themselves if it isn't installed.
 
 ## Not done yet
 
-- A stronger bot: it never predicts Protect and doesn't plan more than one turn ahead.
+- A stronger bot: it doesn't plan more than one turn ahead.
 - Searching stat-point spreads instead of using the rule.
 - Training a small model on `history.jsonl` to score teams without battles. The data format is already there.
 

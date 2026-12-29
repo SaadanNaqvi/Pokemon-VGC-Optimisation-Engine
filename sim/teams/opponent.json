@@ -1,0 +1,8 @@
+[
+  {"species": "Heatran", "item": "heatranite", "ability": "flashfire", "nature": "modest", "moves": ["heatwave", "protect", "flashcannon", "powergem"]},
+  {"species": "Floette-Eternal", "item": "floettite", "ability": "flowerveil", "nature": "modest", "moves": ["protect", "dazzlinggleam", "calmmind", "moonblast"]},
+  {"species": "Rillaboom", "item": "assaultvest", "ability": "grassysurge", "nature": "adamant", "moves": ["woodhammer", "grassyglide", "fakeout", "highhorsepower"]},
+  {"species": "Gyarados", "item": "leftovers", "ability": "intimidate", "nature": "careful", "moves": ["waterfall", "thunderwave", "protect", "taunt"]},
+  {"species": "Slowking-Galar", "item": "sitrusberry", "ability": "regenerator", "nature": "relaxed", "moves": ["trickroom", "sludgebomb", "psychic", "helpinghand"]},
+  {"species": "Annihilape", "item": "focussash", "ability": "defiant", "nature": "adamant", "moves": ["protect", "drainpunch", "ragefist", "stormthrow"]}
+]

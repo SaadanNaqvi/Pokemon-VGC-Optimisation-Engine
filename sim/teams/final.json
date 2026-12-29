@@ -1,33 +1,57 @@
 [
   {
-    "species": "Archaludon",
-    "item": "assaultvest",
-    "ability": "stamina",
-    "nature": "calm",
+    "species": "Basculegion",
+    "item": "sitrusberry",
+    "ability": "adaptability",
+    "nature": "adamant",
     "moves": [
-      "dragonpulse",
-      "electroshot",
-      "flashcannon",
-      "protect"
+      "aquajet",
+      "lastrespects",
+      "protect",
+      "wavecrash"
     ]
   },
   {
-    "species": "Ceruledge",
-    "item": "sitrusberry",
-    "ability": "flashfire",
+    "species": "Kingambit",
+    "item": "blackglasses",
+    "ability": "defiant",
     "nature": "adamant",
     "moves": [
-      "allyswitch",
-      "bitterblade",
+      "ironhead",
+      "kowtowcleave",
       "protect",
-      "shadowsneak"
+      "suckerpunch"
+    ]
+  },
+  {
+    "species": "Indeedee-F",
+    "item": "rockyhelmet",
+    "ability": "psychicsurge",
+    "nature": "relaxed",
+    "moves": [
+      "followme",
+      "helpinghand",
+      "psychic",
+      "trickroom"
+    ]
+  },
+  {
+    "species": "Raichu",
+    "item": "raichunitey",
+    "ability": "static",
+    "nature": "timid",
+    "moves": [
+      "fakeout",
+      "focusblast",
+      "protect",
+      "zapcannon"
     ]
   },
   {
     "species": "Regidrago",
     "item": "choicescarf",
     "ability": "dragonsmaw",
-    "nature": "modest",
+    "nature": "timid",
     "moves": [
       "dracometeor",
       "dragonenergy",
@@ -36,39 +60,15 @@
     ]
   },
   {
-    "species": "Arcanine-Hisui",
-    "item": "focussash",
-    "ability": "rockhead",
-    "nature": "jolly",
+    "species": "Glimmora",
+    "item": "glimmoranite",
+    "ability": "toxicdebris",
+    "nature": "timid",
     "moves": [
-      "extremespeed",
-      "flareblitz",
-      "headsmash",
-      "protect"
-    ]
-  },
-  {
-    "species": "Politoed",
-    "item": "mysticwater",
-    "ability": "drizzle",
-    "nature": "modest",
-    "moves": [
-      "icebeam",
-      "muddywater",
-      "protect",
-      "weatherball"
-    ]
-  },
-  {
-    "species": "Ninetales-Alola",
-    "item": "nevermeltice",
-    "ability": "snowwarning",
-    "nature": "modest",
-    "moves": [
-      "blizzard",
-      "encore",
-      "freezedry",
-      "protect"
+      "earthpower",
+      "powergem",
+      "sludgebomb",
+      "spikyshield"
     ]
   }
 ]

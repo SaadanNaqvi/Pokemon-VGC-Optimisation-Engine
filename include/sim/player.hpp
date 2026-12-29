@@ -13,6 +13,9 @@ class Player{
     public:
         virtual ~Player() = default;
 
+        // The next game of a Bo3 is about to start against the same opponent
+        virtual void new_game(){}
+
         virtual void observe(const std::vector<std::string>& lines){ (void)lines; }
 
         [[nodiscard]]

@@ -47,6 +47,7 @@ struct MatchOptions{
     std::string showdown_dir;
     std::string format_id = "gen9championsvgc2026regmd";
     unsigned threads = 0;
+    int best_of = 1; // 3 = every "game" of a spec is a Bo3 series between the same two players
 };
 
 // Plays every game of every spec on one thread pool. A spec whose battle fails stops there and

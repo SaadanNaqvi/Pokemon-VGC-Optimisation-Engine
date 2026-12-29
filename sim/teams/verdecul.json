@@ -1,0 +1,8 @@
+[
+{"species":"Tyranitar","item":"tyranitarite","ability":"sandstream","nature":"jolly","moves":["rockslide","knockoff","dragondance","protect"]},
+{"species":"Excadrill","item":"focussash","ability":"sandrush","nature":"adamant","moves":["highhorsepower","ironhead","rockslide","protect"]},
+{"species":"Gholdengo","item":"lifeorb","ability":"goodasgold","nature":"timid","moves":["shadowball","makeitrain","nastyplot","protect"]},
+{"species":"Milotic","item":"sitrusberry","ability":"competitive","nature":"calm","moves":["scald","icebeam","icywind","protect"]},
+{"species":"Sinistcha","item":"rockyhelmet","ability":"hospitality","nature":"bold","moves":["matchagotcha","strengthsap","ragepowder","protect"]},
+{"species":"Staraptor","item":"staraptite","ability":"intimidate","nature":"jolly","moves":["closecombat","bravebird","tailwind","protect"]}
+]

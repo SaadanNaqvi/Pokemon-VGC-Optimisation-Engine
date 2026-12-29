@@ -81,6 +81,7 @@ add_library(vgc_sim_lib STATIC
     src/sim/engine_process.cpp
     src/sim/random_player.cpp
     src/sim/smart_player.cpp
+    src/sim/lookahead.cpp
     src/sim/battle.cpp
     src/sim/match.cpp
     src/sim/paste.cpp

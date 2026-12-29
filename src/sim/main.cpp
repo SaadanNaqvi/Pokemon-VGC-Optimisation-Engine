@@ -17,8 +17,9 @@
 namespace{
     constexpr std::string_view kUsage =
         "Usage: vgc_sim <team A.json> <team B.json> [--games N] [--threads N] [--a PLAYER] [--b PLAYER]\n"
-        "               [--seed N] [--bring-a 0,1,2,3] [--bring-b 0,1,2,3] [--no-validate]\n"
-        "               PLAYER = smart | classic | random | smart:noswitch,nodanger,nofakeout,nopreview,nospeed (leave out any to turn it off)\n"
+        "               [--seed N] [--bo3] [--bring-a 0,1,2,3] [--bring-b 0,1,2,3] [--no-validate] [--pick]\n"
+        "               --pick = play every four and lead pair of team A against team B, best first\n"
+        "               PLAYER = smart | classic | random | smart:noswitch,nodanger,nofakeout,nopreview,nospeed,noaware,nolook,noplan,noadapt (leave out any to turn it off)\n"
         "               [--dex sim/generated/dex.json] [--engine sim/vendor/pokemon-showdown]";
 
     struct Options{
@@ -29,6 +30,8 @@ namespace{
         int seed = 1;
         std::vector<int> bring_a, bring_b;
         bool validate = true;
+        bool pick = false;
+        int best_of = 1;
         std::string dex = "sim/generated/dex.json";
         std::string engine = "sim/vendor/pokemon-showdown";
     };
@@ -74,6 +77,14 @@ namespace{
             };
             if (arg == "--no-validate"){
                 o.validate = false;
+                continue;
+            }
+            if (arg == "--bo3"){
+                o.best_of = 3;
+                continue;
+            }
+            if (arg == "--pick"){
+                o.pick = true;
                 continue;
             }
             if (arg.rfind("--", 0) != 0){
@@ -124,6 +135,43 @@ namespace{
         }
     }
 
+    // Every four of a team as bring positions, the two leads first
+    std::vector<std::vector<int>> lineups(int size){
+        std::vector<std::vector<int>> out;
+        for (int a = 0; a < size; a++) for (int b = a + 1; b < size; b++){
+            for (int c = 0; c < size; c++) for (int d = c + 1; d < size; d++){
+                if (c != a && c != b && d != a && d != b) out.push_back({a, b, c, d});
+            }
+        }
+        return out;
+    }
+
+    // team B is left to pick its own four, so this answers "what do I bring into this team"
+    Result<void> pick_lineup(const Dex& dex, const BuildTeam& team, const MatchSpec& base, const MatchOptions& match){
+        std::vector<MatchSpec> specs;
+        for (std::vector<int>& bring : lineups(static_cast<int>(team.size()))){
+            specs.push_back(base);
+            specs.back().a.bring = std::move(bring);
+        }
+        if (specs.empty()) return std::unexpected(Error{ErrorCode::Parse, "--pick needs at least four Pokemon in team A"});
+        std::cout << "playing " << specs.size() << " lineups, " << base.games << " games each" << std::endl;
+        const std::vector<MatchResult> results = play_matches(dex, specs, match);
+
+        std::vector<std::pair<double, size_t>> ranked;
+        for (size_t i = 0; i < results.size(); i++){
+            if (results[i].error) return std::unexpected(*results[i].error);
+            ranked.emplace_back(-results[i].score_a() / results[i].games(), i);
+        }
+        std::sort(ranked.begin(), ranked.end());
+        std::cout << std::fixed << std::setprecision(0);
+        for (size_t r = 0; r < ranked.size() && r < 5; r++){
+            const std::vector<int>& bring = specs[ranked[r].second].a.bring;
+            const auto name = [&](int i){ return team[static_cast<size_t>(bring[static_cast<size_t>(i)])].species; };
+            std::cout << r + 1 << ". " << -100.0 * ranked[r].first << "%  lead " << name(0) << " + " << name(1) << ", back " << name(2) << " + " << name(3) << '\n';
+        }
+        return {};
+    }
+
     Result<void> run(int argc, char* argv[]){
         const auto parsed = parse_args(argc, argv);
         if (!parsed) return std::unexpected(parsed.error());
@@ -157,6 +205,9 @@ namespace{
         match.showdown_dir = o.engine;
         match.format_id = battle.format_id;
         match.threads = o.threads;
+        match.best_of = o.best_of;
+
+        if (o.pick) return pick_lineup(*dex, *team_a, spec, match);
 
         const auto started = std::chrono::steady_clock::now();
         const MatchResult tally = play_matches(*dex, {spec}, match).front();

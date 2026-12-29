@@ -1,0 +1,74 @@
+[
+  {
+    "species": "Staraptor",
+    "item": "staraptite",
+    "ability": "intimidate",
+    "nature": "jolly",
+    "moves": [
+      "bravebird",
+      "closecombat",
+      "tailwind",
+      "protect"
+    ]
+  },
+  {
+    "species": "Incineroar",
+    "item": "sitrusberry",
+    "ability": "intimidate",
+    "nature": "adamant",
+    "moves": [
+      "fakeout",
+      "partingshot",
+      "flareblitz",
+      "darkestlariat"
+    ]
+  },
+  {
+    "species": "Rillaboom",
+    "item": "miracleseed",
+    "ability": "grassysurge",
+    "nature": "adamant",
+    "moves": [
+      "fakeout",
+      "grassyglide",
+      "woodhammer",
+      "uturn"
+    ]
+  },
+  {
+    "species": "Primarina",
+    "item": "leftovers",
+    "ability": "liquidvoice",
+    "nature": "modest",
+    "moves": [
+      "hypervoice",
+      "moonblast",
+      "icywind",
+      "protect"
+    ]
+  },
+  {
+    "species": "Gholdengo",
+    "item": "metalcoat",
+    "ability": "goodasgold",
+    "nature": "modest",
+    "moves": [
+      "makeitrain",
+      "shadowball",
+      "nastyplot",
+      "protect"
+    ]
+  },
+  {
+    "species": "Garchomp",
+    "item": "lifeorb",
+    "ability": "roughskin",
+    "nature": "jolly",
+    "moves": [
+      "stompingtantrum",
+      "rockslide",
+      "poisonjab",
+      "protect"
+    ]
+  }
+]

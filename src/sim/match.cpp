@@ -59,23 +59,41 @@ std::vector<MatchResult> play_matches(const Dex& dex, const std::vector<MatchSpe
             BattleOptions battle;
             battle.showdown_dir = options.showdown_dir;
             battle.format_id = options.format_id;
-            battle.seed = spec.seed + task.game;
             const std::string& first = a_first ? *spec.a.packed : *spec.b.packed;
             const std::string& second = a_first ? *spec.b.packed : *spec.a.packed;
-            const auto result = a_first ? run_battle(first, second, **pa, **pb, battle) : run_battle(first, second, **pb, **pa, battle);
+            const int best_of = std::max(1, options.best_of);
+            int won_a = 0, won_b = 0, turns = 0, invalid = 0;
+            bool timed_out = false;
+            std::optional<Error> failure;
+            for (int g = 0; g < best_of && won_a <= best_of / 2 && won_b <= best_of / 2; g++){
+                if (g > 0){
+                    (*pa)->new_game();
+                    (*pb)->new_game();
+                }
+                battle.seed = spec.seed + task.game * best_of + g;
+                const auto result = a_first ? run_battle(first, second, **pa, **pb, battle) : run_battle(first, second, **pb, **pa, battle);
+                if (!result){
+                    failure = result.error();
+                    break;
+                }
+                turns += result->turns;
+                invalid += result->invalid_choices;
+                if (result->timed_out) timed_out = true;
+                else if (result->winner >= 0) ((result->winner == 0) == a_first ? won_a : won_b)++;
+            }
 
             std::lock_guard<std::mutex> lock(mutex);
             MatchResult& out = results[task.spec];
-            if (!result){
-                out.error = result.error();
+            if (failure){
+                out.error = failure;
                 continue;
             }
-            out.turns += result->turns;
-            out.invalid += result->invalid_choices;
-            if (result->timed_out) out.timeouts++;
-            else if (result->winner < 0) out.ties++;
-            else if ((result->winner == 0) == a_first) out.wins_a++;
-            else out.wins_b++;
+            out.turns += turns;
+            out.invalid += invalid;
+            if (won_a > won_b) out.wins_a++;
+            else if (won_b > won_a) out.wins_b++;
+            else if (timed_out) out.timeouts++;
+            else out.ties++;
         }
     };
 

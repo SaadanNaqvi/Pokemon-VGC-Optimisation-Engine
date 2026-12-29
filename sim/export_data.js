@@ -26,5 +26,6 @@ const items = dex.items.all().filter(i => i.exists).map(i => pick(i, ['id', 'nam
 const natures = dex.natures.all().map(n => pick(n, ['id', 'name', 'plus', 'minus']));
 const types = dex.types.all().map(t => ({ name: t.name, damageTaken: t.damageTaken }));
 
+fs.mkdirSync(path.join(__dirname, 'generated'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'generated', 'dex.json'), JSON.stringify({ species, moves, items, natures, types }));
 console.log(`species ${species.length}, moves ${moves.length}, items ${items.length}, natures ${natures.length}, types ${types.length}`);

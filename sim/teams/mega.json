@@ -1,0 +1,74 @@
+[
+  {
+    "species": "Archaludon",
+    "item": "assaultvest",
+    "ability": "stamina",
+    "nature": "calm",
+    "moves": [
+      "dragonpulse",
+      "electroshot",
+      "flashcannon",
+      "aurasphere"
+    ]
+  },
+  {
+    "species": "Ceruledge",
+    "item": "sitrusberry",
+    "ability": "flashfire",
+    "nature": "adamant",
+    "moves": [
+      "allyswitch",
+      "bitterblade",
+      "protect",
+      "shadowsneak"
+    ]
+  },
+  {
+    "species": "Regidrago",
+    "item": "choicescarf",
+    "ability": "dragonsmaw",
+    "nature": "modest",
+    "moves": [
+      "dracometeor",
+      "dragonenergy",
+      "dragonpulse",
+      "earthpower"
+    ]
+  },
+  {
+    "species": "Ninetales-Alola",
+    "item": "nevermeltice",
+    "ability": "snowwarning",
+    "nature": "modest",
+    "moves": [
+      "blizzard",
+      "encore",
+      "freezedry",
+      "protect"
+    ]
+  },
+  {
+    "species": "Heatran",
+    "item": "heatranite",
+    "ability": "flashfire",
+    "nature": "modest",
+    "moves": [
+      "heatwave",
+      "flashcannon",
+      "earthpower",
+      "protect"
+    ]
+  },
+  {
+    "species": "Rillaboom",
+    "item": "miracleseed",
+    "ability": "grassysurge",
+    "nature": "adamant",
+    "moves": [
+      "fakeout",
+      "grassyglide",
+      "woodhammer",
+      "protect"
+    ]
+  }
+]

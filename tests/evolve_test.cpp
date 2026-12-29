@@ -2,6 +2,7 @@
 #include <fstream>
 #include <set>
 
+#include "common/battle_loader.hpp"
 #include "sim/evolve.hpp"
 #include "sim/match.hpp"
 #include "sim/protocol.hpp"
@@ -279,4 +280,13 @@ TEST(Evolve, SmallRunFindsTeamsAndRecordsHistory){
         EXPECT_DOUBLE_EQ(wins, ind.wins);
         EXPECT_LE(ind.wins, ind.games);
     }
+}
+
+TEST(Evolve, RealGauntletTakesTheTeamsThatWinFromSheets){
+    REQUIRE_DEX(dex);
+    const auto battles = load_battles(VGC_TEAM_DIR "/../../data/battles.json");
+    if (!battles) GTEST_SKIP() << "no replay data";
+    const auto gauntlet = real_gauntlet(*dex, *battles, 6, {});
+    ASSERT_EQ(gauntlet.size(), 6u);
+    for (const BuildTeam& team : gauntlet) EXPECT_TRUE(legal_team(*dex, team));
 }
