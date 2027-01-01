@@ -38,7 +38,9 @@ Two Pokémon hold Mega Stones; only one can Mega Evolve in a battle. The stat po
 
 **The bring matters more than the six.** Against my earlier team ([sim/teams/previous.json](sim/teams/previous.json)), with the bot choosing its own four, this team won only 2 of 100 Bo3 series. With the four and leads found by `--pick` (for example Basculegion and Kingambit leading, Regidrago and Glimmora in the back) it won all 10 series it was tested on. The bot's team preview is the weak point.
 
-These numbers say how the team does against this simulator's bot, not against people. I haven't played it on the ladder yet. See [What this doesn't tell you](#what-this-doesnt-tell-you).
+These numbers say how the team does against this simulator's bot, not against people. See [What this doesn't tell you](#what-this-doesnt-tell-you).
+
+**On the real ladder.** I played Showdown's Reg M-D Bo3 ladder with it, trying to reach the top 500. My rating peaked at 1359 when number 500 was on 1366, so I got within seven points, then slid back to finish on 1241. My overall record was 64 wins and 62 losses, which includes matches with earlier teams. That is far below the 71.5% it scored against the bot.
 
 ## How it works
 
@@ -72,7 +74,7 @@ These are the problems that mattered, because they changed the results.
 
 ## What this doesn't tell you
 
-- The bot knows the opponent's exact team and sets and only looks one turn ahead. Teams that win here may rely on things a person would play around. and sets, never reads Protect, and plans one turn at a time. Teams that win here may rely on things a person would play around.
+- The bot knows the opponent's exact team and sets and only looks one turn ahead. Teams that win here may rely on things a person would play around.
 - Stat points come from a fixed rule and are not searched.
 - The rules come from fan guides and the Showdown format. I didn't check them against an official source.
 - The data comes from public ladder replays. Only replays with open team sheets give exact sets, and that is a minority of the games.
